@@ -9,6 +9,8 @@ test('Western UI uses a separate brand and chart form',()=>{
   assert.match(html,/JEEVANITI <b>WESTERN/);
   assert.match(html,/id="birthForm"/);
   assert.match(html,/id="chartWheel"/);
+  assert.doesNotMatch(html,/id="utcOffset"/);
+  assert.doesNotMatch(html,/House system<input/);
 });
 
 test('frontend calls independent Western APIs',()=>{

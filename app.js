@@ -46,7 +46,7 @@ function drawChart(){
 }
 $('#birthForm').addEventListener('submit',async event=>{
   event.preventDefault();
-  const placeInput=$('#birthPlace').value.trim(),payload={dob:$('#dob').value,time:$('#birthTime').value,utcOffset:Number($('#utcOffset').value||0),...placeFromInput(placeInput)};
+  const placeInput=$('#birthPlace').value.trim(),payload={dob:$('#dob').value,time:$('#birthTime').value,...placeFromInput(placeInput)};
   $('#calculationStatus').textContent='Calculating chart…';
   try{
     const result=await request('/api/chart',payload);chart=result.chart;renderFacts();drawChart();

@@ -20,6 +20,21 @@ function resolvePlace(place,lat,lon){
   if(!key) throw new Error('Birthplace not recognized. Enter latitude and longitude.');
   return{latitude:CITIES[key][0],longitude:CITIES[key][1],timezone:CITIES[key][2],source:`${key} city coordinates`};
 }
+function timezoneOffsetAt(timezone,instant){
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone:timezone,timeZoneName:'longOffset'}).formatToParts(instant);
+  const name=parts.find(part=>part.type==='timeZoneName')?.value||'GMT';
+  const match=name.match(/^GMT([+-])(\d{2})(?::(\d{2}))?$/);
+  if(!match)return 0;
+  return(Number(match[2])+Number(match[3]||0)/60)*(match[1]=='-'?-1:1);
+}
+function offsetForLocalTime(timezone,dob,time){
+  if(!timezone)return 0;
+  const local=new Date(`${dob}T${time}:00Z`);
+  let offset=timezoneOffsetAt(timezone,local);
+  const utc=new Date(local.getTime()-offset*3600000);
+  offset=timezoneOffsetAt(timezone,utc);
+  return offset;
+}
 function validateBirth(raw){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(raw.dob||''))) throw new Error('Date of birth must use YYYY-MM-DD.');
   if(!/^\d{2}:\d{2}$/.test(String(raw.time||''))) throw new Error('Birth time must use HH:MM.');
@@ -79,10 +94,11 @@ function zodiacAspect(a,b){
 }
 async function calculateNatal(raw,options={}){
   const data=validateBirth(raw),place=resolvePlace(data.place,data.latitude,data.longitude);
+  const utcOffset=raw.utcOffset===undefined?offsetForLocalTime(place.timezone,data.dob,data.time):data.utcOffset;
   const rootDir=options.rootDir||path.resolve(__dirname,'../..');
   const{swe,SE}=await getSwiss(rootDir);
   const local=new Date(`${data.dob}T${data.time}:00Z`);
-  const utc=new Date(local.getTime()-data.utcOffset*3600000);
+  const utc=new Date(local.getTime()-utcOffset*3600000);
   const jd=swe.julday(utc.getUTCFullYear(),utc.getUTCMonth()+1,utc.getUTCDate(),utc.getUTCHours()+utc.getUTCMinutes()/60+utc.getUTCSeconds()/3600);
   const flags=SE.FLG.SWIEPH|SE.FLG.NONUT|SE.FLG.SPEED|SE.FLG.TRUEPOS;
   const houses=swe.housesEx(jd,SE.FLG.SWIEPH|SE.FLG.NONUT,place.latitude,place.longitude,'P');
