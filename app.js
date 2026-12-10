@@ -1,0 +1,70 @@
+const $=selector=>document.querySelector(selector);
+let chart=null,transits=null,timeline=null;
+function addMessage(text,role='guide'){
+  const row=document.createElement('div');row.className=`message ${role}`;
+  const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.appendChild(bubble);
+  $('#messages').appendChild(row);$('#messages').scrollTop=$('#messages').scrollHeight;
+}
+async function request(path,body){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;
+}
+function placeFromInput(value){
+  const match=value.match(/(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)/);
+  return match?{latitude:+match[1],longitude:+match[2]}:{place:value};
+}
+function renderFacts(){
+  if(!chart)return;
+  const facts=[
+    ['Ascendant',`${chart.ascendant.sign} ${chart.ascendant.degree}°`],
+    ['Midheaven',`${chart.midheaven.sign} ${chart.midheaven.degree}°`],
+    ['Sun',`${chart.placements.Sun.sign} · House ${chart.placements.Sun.house}`],
+    ['Moon',`${chart.placements.Moon.sign} · House ${chart.placements.Moon.house}`],
+    ['House system','Placidus'],['Aspects',String(chart.aspects.length)]
+  ];
+  $('#factCards').innerHTML=facts.map(([label,value])=>`<div class="fact-card"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  $('#chartFacts').hidden=false;
+  $('#chartViewButton').disabled=false;
+}
+function drawChart(){
+  if(!chart)return;
+  const cx=300,cy=300,r=250,planetRadius=190;
+  const signNames=['Aries','Tau','Gem','Can','Leo','Vir','Lib','Sco','Sag','Cap','Aqu','Pis'];
+  let svg=`<svg viewBox="0 0 600 600" role="img" aria-label="Western natal chart wheel"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fffaf4" stroke="#4d3657" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="145" fill="none" stroke="#d4c3d5"/>`;
+  for(let i=0;i<12;i++){
+    const a1=(i*30-90)*Math.PI/180,a2=((i+1)*30-90)*Math.PI/180;
+    const x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
+    svg+=`<line x1="${cx}" y1="${cy}" x2="${x1}" y2="${y1}" stroke="#a99aa8"/><text x="${cx+(r-22)*Math.cos((a1+a2)/2)}" y="${cy+(r-22)*Math.sin((a1+a2)/2)}" text-anchor="middle">${signNames[i]}</text>`;
+  }
+  Object.entries(chart.placements).forEach(([name,p],i)=>{
+    const angle=(p.longitude-90)*Math.PI/180;
+    const radius=planetRadius-(i%3)*12;
+    const x=cx+radius*Math.cos(angle),y=cy+radius*Math.sin(angle);
+    svg+=`<circle cx="${x}" cy="${y}" r="10" fill="#8f5b9d"/><text x="${x}" y="${y+3}" text-anchor="middle" font-size="8" fill="#fff">${name.slice(0,2)}</text>`;
+  });
+  svg+='</svg>';$('#chartWheel').innerHTML=svg;
+}
+$('#birthForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const placeInput=$('#birthPlace').value.trim(),payload={dob:$('#dob').value,time:$('#birthTime').value,utcOffset:Number($('#utcOffset').value||0),...placeFromInput(placeInput)};
+  $('#calculationStatus').textContent='Calculating chart…';
+  try{
+    const result=await request('/api/chart',payload);chart=result.chart;renderFacts();drawChart();
+    $('#calculationStatus').textContent=`Calculated ${chart.ascendant.sign} Ascendant · ${chart.placements.Moon.sign} Moon`;
+    addMessage(`Calculated your tropical natal chart: ${chart.ascendant.sign} Ascendant, ${chart.placements.Sun.sign} Sun and ${chart.placements.Moon.sign} Moon. Ask me what any part means for you.`);
+  }catch(error){$('#calculationStatus').textContent=error.message}
+});
+$('#chatForm').addEventListener('submit',async event=>{
+  event.preventMessageDefault?.();event.preventDefault();
+  const input=$('#messageInput'),text=input.value.trim();if(!text)return;
+  addMessage(text,'user');input.value='';input.style.height='auto';
+  try{
+    const response=await request('/api/consultation',{message:text,chart,transits,timeline});addMessage(response.answer);
+  }catch(error){addMessage(`I could not verify a response right now: ${error.message}`)}
+});
+$('#messageInput').addEventListener('input',event=>{event.target.style.height='auto';event.target.style.height=`${Math.min(event.target.scrollHeight,120)}px`});
+document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>{$('#messageInput').value=button.dataset.question;$('#chatForm').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}));
+$('#themeToggle').addEventListener('click',()=>{const button=$('#themeToggle'),next=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=next?'dark':'';button.setAttribute('aria-pressed',String(next));localStorage.setItem('westernTheme',next?'dark':'light')});
+const savedTheme=localStorage.getItem('westernTheme');if(savedTheme==='dark'){document.documentElement.dataset.theme='dark';$('#themeToggle').setAttribute('aria-pressed','true')}
+$('#chartViewButton').addEventListener('click',()=>{$('#chartDialog').showModal()});
+$('#closeChart').addEventListener('click',()=>{$('#chartDialog').close()});
