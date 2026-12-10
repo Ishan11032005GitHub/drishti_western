@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#20162c">
+  <title>Jeevaniti Western Astrology AI</title>
+  <link rel="stylesheet" href="styles.css?v=1.0.0">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Jeevaniti Western Astrology home">
+        <span class="brand-mark" aria-hidden="true">JW</span>
+        <span><strong>JEEVANITI <b>WESTERN</b></strong><small>Tropical astrology · Insight, not prediction</small></span>
+      </a>
+      <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false"><span>☾</span><span class="knob"></span><span>☀</span></button>
+    </header>
+    <section class="consultation">
+      <aside class="profile-panel">
+        <div class="panel-intro">
+          <span class="eyebrow">Your natal chart</span>
+          <h1>Look beneath the surface.</h1>
+          <p>Generate a tropical chart with Placidus houses, major aspects and precise transit context.</p>
+        </div>
+        <form id="birthForm" class="birth-form">
+          <label>Full name<input id="fullName" autocomplete="name" placeholder="Optional"></label>
+          <div class="form-grid">
+            <label>Date of birth<input id="dob" type="date" required></label>
+            <label>Birth time<input id="birthTime" type="time" required></label>
+          </div>
+          <label>Birthplace<input id="birthPlace" type="text" placeholder="City or coordinates" required></label>
+          <div class="form-grid">
+            <label>UTC offset<input id="utcOffset" type="number" min="-14" max="14" step="0.25" value="5.5"></label>
+            <label>House system<input value="Placidus" readonly></label>
+          </div>
+          <button class="generate" type="submit">Generate natal chart</button>
+          <div id="calculationStatus" class="status" aria-live="polite">Calculations run locally in the browser session.</div>
+        </form>
+        <section id="chartFacts" class="chart-facts" hidden>
+          <h2>Chart essentials</h2>
+          <div id="factCards"></div>
+        </section>
+      </aside>
+      <section class="chat-panel">
+        <div class="chat-head">
+          <div class="guide-avatar" aria-hidden="true">W</div>
+          <div><h2>Western guide</h2><p><i></i> Chart-grounded consultation</p></div>
+          <button id="chartViewButton" class="view-chart" type="button" disabled>View chart</button>
+        </div>
+        <div id="messages" class="messages" aria-live="polite">
+          <div class="message guide"><div class="bubble">Welcome. Generate a birth chart or ask a general Western astrology question to begin.</div></div>
+        </div>
+        <div id="quickPrompts" class="quick-prompts">
+          <button type="button" data-question="What are my strongest natal themes?">Strongest themes</button>
+          <button type="button" data-question="Explain my Ascendant and Sun.">Identity</button>
+          <button type="button" data-question="What relationships patterns stand out?">Relationships</button>
+        </div>
+        <form id="chatForm" class="composer">
+          <textarea id="messageInput" rows="1" placeholder="Ask about your chart..." aria-label="Your message"></textarea>
+          <button type="submit" aria-label="Send message">↑</button>
+        </form>
+        <p class="disclaimer">Western astrology is reflective guidance, not a guarantee or substitute for qualified professional advice.</p>
+      </section>
+    </section>
+  </main>
+  <dialog id="chartDialog" class="chart-dialog">
+    <button id="closeChart" class="dialog-close" type="button" aria-label="Close chart">×</button>
+    <h2>Western natal wheel</h2>
+    <p id="chartDialogNote">Tropical zodiac · Placidus houses</p>
+    <div id="chartWheel" class="chart-wheel"></div>
+  </dialog>
+  <script src="app.js?v=1.0.0"></script>
+</body>
+</html>

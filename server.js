@@ -1,0 +1,60 @@
+const http=require('http');
+const fs=require('fs');
+const path=require('path');
+const {URL}=require('url');
+const {calculateNatal,calculateTransit}=require('./src/astrology/chart-engine');
+const {findTransitTimeline}=require('./src/astrology/transit-timeline');
+const {createConsultation}=require('./src/ai/consultation-engine');
+
+for(const envFile of ['.env.local','.env']){
+  const file=path.resolve(__dirname,envFile);
+  if(!fs.existsSync(file))continue;
+  for(const line of fs.readFileSync(file,'utf8').split(/\r?\n/)){
+    const match=line.match(/^([A-Z0-9_]+)=(.*)$/);if(!match||process.env[match[1]])continue;
+    process.env[match[1]]=match[2].replace(/^['"]|['"]$/g,'');
+  }
+}
+const port=Number(process.env.PORT||8082);
+const root=__dirname;
+function json(res,status,data){const body=JSON.stringify(data);res.writeHead(status,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});res.end(body)}
+function readJson(req){
+  return new Promise((resolve,reject)=>{
+    let body='';req.on('data',chunk=>{body+=chunk;if(body.length>65536){reject(Object.assign(new Error('Request exceeds 64 KB'),{statusCode:413}))}});req.on('end',()=>{try{resolve(body?JSON.parse(body):{})}catch{reject(Object.assign(new Error('Malformed JSON'),{statusCode:400}))}});
+  });
+}
+function staticFile(url){
+  const pathname=url.pathname==='/'?'index.html':url.pathname.replace(/^\/+/,'');
+  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg']);
+  return allowed.has(pathname)?path.join(root,pathname):null;
+}
+async function handle(req,res,url){
+  if(req.url.startsWith('/api/')){
+    try{
+      if(req.method==='GET'&&url.pathname==='\/api\/health')return json(res,200,{ok:true,status:'healthy',calculation:'tropical-western',features:{natal:true,aspects:true,transits:true,semantic:Boolean(process.env.GEMINI_API_KEY),persistence:Boolean(process.env.DATABASE_URL)}});
+      if(req.method==='GET'&&url.pathname==='\/api\/features')return json(res,200,{natal:true,aspects:true,transits:true,divisionalCharts:false,vedicRules:false,semantic:Boolean(process.env.GEMINI_API_KEY),productionAccounts:Boolean(process.env.DATABASE_URL)});
+      if(req.method==='POST'&&url.pathname==='\/api\/chart'){const raw=await readJson(req);return json(res,200,{ok:true,chart:await calculateNatal(raw,{rootDir:root})})}
+      if(req.method==='POST'&&url.pathname==='\/api\/transits'){
+        const raw=await readJson(req),snapshot=await calculateTransit(raw,{rootDir:root});
+        let timeline=null;
+        if(raw.startDate&&raw.endDate){
+          timeline=await findTransitTimeline({startDate:raw.startDate,endDate:raw.endDate,utcOffset:Number(raw.utcOffset||0),place:raw.place,latitude:raw.latitude,longitude:raw.longitude,focusPlanets:raw.focusPlanets||[],natalPlacements:raw.natalPlacements||{},rootDir:root});
+        }
+        return json(res,200,{ok:true,snapshot,timeline});
+      }
+      if(req.method==='POST'&&url.pathname==='\/api\/consultation'){
+        const raw=await readJson(req);
+        try{const answer=await createConsultation({...raw,geminiApiKey:process.env.GEMINI_API_KEY,geminiModel:process.env.GEMINI_MODEL||'gemini-2.0-flash',aiTimeoutMs:Number(process.env.AI_TIMEOUT_MS||30000)});return json(res,200,{ok:true,...answer})}
+        catch(error){console.error('Consultation AI unavailable:',error.message);return json(res,200,{ok:true,answer:'I could not verify a semantic response right now. I can still explain the calculated placements and traditional possibilities shown in your chart.',source:'safe-fallback',confidence:'low'})}
+      }
+      return json(res,404,{ok:false,error:'Not found'});
+    }catch(error){console.error(error);return json(res,error.statusCode||422,{ok:false,error:error.message})}
+  }
+  const file=staticFile(url);
+  if(!file||!fs.existsSync(file))return json(res,404,{ok:false,error:'Not found'});
+  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+  res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});
+  fs.createReadStream(file).pipe(res);
+}
+const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');handle(req,res,url)});
+server.on('error',error=>{if(error.code==='EADDRINUSE'){console.error(`Port ${port} is already in use.`);process.exitCode=1}else throw error});
+server.listen(port,()=>console.log(`Jeevaniti Western AI listening on http://localhost:${port}`));
