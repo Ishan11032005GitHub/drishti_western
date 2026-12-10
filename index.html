@@ -30,10 +30,6 @@
             <label>Birth time<input id="birthTime" type="time" required></label>
           </div>
           <label>Birthplace<input id="birthPlace" type="text" placeholder="City or coordinates" required></label>
-          <div class="form-grid">
-            <label>UTC offset<input id="utcOffset" type="number" min="-14" max="14" step="0.25" value="5.5"></label>
-            <label>House system<input value="Placidus" readonly></label>
-          </div>
           <button class="generate" type="submit">Generate natal chart</button>
           <div id="calculationStatus" class="status" aria-live="polite">Calculations run locally in the browser session.</div>
         </form>

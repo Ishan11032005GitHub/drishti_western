@@ -14,6 +14,12 @@ test('natal chart calculates tropical placements and major aspects',async()=>{
   assert.ok(chart.aspects.every(a=>['Conjunction','Sextile','Square','Trine','Opposition'].includes(a.name)));
 });
 
+test('natal chart infers UTC offset from a known birthplace timezone',async()=>{
+  const chart=await calculateNatal({dob:'2005-03-11',time:'19:20',place:'Raipur'},{rootDir:path.resolve(__dirname,'..')});
+  assert.equal(chart.utc,'2005-03-11T13:50:00.000Z');
+  assert.equal(chart.conventions.houseSystem,'Placidus');
+});
+
 test('birthplace coordinates override city lookup',async()=>{
   const chart=await calculateNatal({dob:'2000-01-01',time:'12:00',place:'Unknown',latitude:28.6139,longitude:77.2090,utcOffset:5.5},{rootDir:path.resolve(__dirname,'..')});
   assert.equal(chart.coordinates.latitude,28.6139);
