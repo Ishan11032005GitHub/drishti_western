@@ -5,6 +5,7 @@ const {URL}=require('url');
 const {calculateNatal,calculateTransit}=require('./src/astrology/chart-engine');
 const {findTransitTimeline}=require('./src/astrology/transit-timeline');
 const {createConsultation}=require('./src/ai/consultation-engine');
+const {createAccounts}=require('./src/platform/accounts');
 
 for(const envFile of ['.env.local','.env']){
   const file=path.resolve(__dirname,envFile);
@@ -27,9 +28,11 @@ function staticFile(url){
   const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg']);
   return allowed.has(pathname)?path.join(root,pathname):null;
 }
+const accountsReady=createAccounts({readJson,json}).catch(error=>{console.error('Accounts unavailable:',error.message);return null});
 async function handle(req,res,url){
   if(req.url.startsWith('/api/')){
     try{
+      const accounts=await accountsReady;if(accounts&&await accounts(req,res,url))return;
       if(req.method==='GET'&&url.pathname==='\/api\/health')return json(res,200,{ok:true,status:'healthy',calculation:'tropical-western',features:{natal:true,aspects:true,transits:true,semantic:Boolean(process.env.GEMINI_API_KEY),persistence:Boolean(process.env.DATABASE_URL)}});
       if(req.method==='GET'&&url.pathname==='\/api\/features')return json(res,200,{natal:true,aspects:true,transits:true,divisionalCharts:false,vedicRules:false,semantic:Boolean(process.env.GEMINI_API_KEY),productionAccounts:Boolean(process.env.DATABASE_URL)});
       if(req.method==='POST'&&url.pathname==='\/api\/chart'){const raw=await readJson(req);return json(res,200,{ok:true,chart:await calculateNatal(raw,{rootDir:root})})}

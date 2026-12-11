@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test tests/*.test.js",
-    "check": "node --check server.js && node --check app.js && node --check src/ai/consultation-engine.js",
+    "check": "node --check server.js && node --check app.js && node --check src/ai/consultation-engine.js && node --check src/platform/accounts.js",
     "migrate": "node scripts/migrate.js"
   },
   "dependencies": {

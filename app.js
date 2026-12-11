@@ -1,14 +1,38 @@
 const $=selector=>document.querySelector(selector);
 let chart=null,transits=null,timeline=null;
 let history=[],birthPayload=null,busy=false;
+const makeId=()=>globalThis.crypto?.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+const WELCOME='Welcome. Generate a birth chart or ask a general Western astrology question to begin.';
+const blankSession=()=>({id:makeId(),title:'New consultation',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],history:[],payload:null,chart:null});
+const repairSession=item=>{const s=item&&typeof item==='object'?item:blankSession();if(!s.id)s.id=makeId();if(!s.title)s.title='New consultation';if(!s.createdAt)s.createdAt=new Date().toISOString();if(!s.updatedAt)s.updatedAt=s.createdAt;if(!Array.isArray(s.messages))s.messages=[];if(!Array.isArray(s.history))s.history=[];if(!s.payload||typeof s.payload!=='object')s.payload=null;if(!s.chart||typeof s.chart!=='object')s.chart=null;return s};
+const readStore=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');return value??fallback}catch{return fallback}};
+let sessions=readStore('westernSessions',null);
+sessions=Array.isArray(sessions)&&sessions.length?sessions.map(repairSession):[blankSession()];
+let session=sessions.find(item=>item.id===localStorage.getItem('westernActiveSession'))||sessions[0];
+let accountToken=sessionStorage.getItem('westernToken')||'',accountEmail=sessionStorage.getItem('westernEmail')||'',syncTimer=null,accountsEnabled=true;
+function persist(){session.updatedAt=new Date().toISOString();try{localStorage.setItem('westernSessions',JSON.stringify(sessions));localStorage.setItem('westernActiveSession',session.id)}catch{}renderSessionList();scheduleSync()}
+function sessionDetail(item){const when=new Date(item.updatedAt);const date=Number.isNaN(when.getTime())?'':when.toLocaleDateString(undefined,{month:'short',day:'numeric'});const count=item.messages.filter(m=>m.role==='user').length;return count?`${date} · ${count} question${count===1?'':'s'}`:date}
+function renderSessionList(){const list=$('#sessionList');if(!list)return;list.innerHTML='';[...sessions].sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt)).forEach(item=>{const row=document.createElement('div');row.className=`session-item${item.id===session.id?' active':''}`;const select=document.createElement('button');select.type='button';select.className='session-select';select.setAttribute('aria-current',item.id===session.id?'true':'false');const title=document.createElement('strong');title.textContent=item.title;const detail=document.createElement('small');detail.textContent=sessionDetail(item);select.append(title,detail);select.addEventListener('click',()=>switchSession(item.id));const rename=document.createElement('button');rename.type='button';rename.className='session-action';rename.textContent='✎';rename.title='Rename consultation';rename.setAttribute('aria-label',`Rename ${item.title}`);rename.addEventListener('click',()=>{const next=prompt('Rename consultation',item.title);if(next&&next.trim()){item.title=next.trim().slice(0,80);item.titleLocked=true;persist()}});const remove=document.createElement('button');remove.type='button';remove.className='session-action';remove.textContent='×';remove.title='Delete consultation';remove.setAttribute('aria-label',`Delete ${item.title}`);remove.addEventListener('click',()=>deleteSession(item.id));row.append(select,rename,remove);list.appendChild(row)})}
+function renderMessages(){const box=$('#messages');box.innerHTML='';const items=session.messages.length?session.messages:[{role:'guide',text:WELCOME,transient:true}];items.forEach(item=>box.appendChild(messageRow(item.text,item.role)));$('#quickPrompts').hidden=session.messages.some(m=>m.role==='user');box.scrollTop=box.scrollHeight}
+function applySessionState(){chart=session.chart;birthPayload=session.payload;history=session.history.slice();transits=null;timeline=null;busy=false;$('#chartFacts').hidden=!chart;$('#chartViewButton').disabled=!chart;$('#factCards').innerHTML='';$('#chartWheel').innerHTML='';if(chart){renderFacts();drawChart()}renderMessages();renderSessionList()}
+function switchSession(id){const next=sessions.find(item=>item.id===id);if(!next)return;session=next;try{localStorage.setItem('westernActiveSession',session.id)}catch{}applySessionState();closeHistory()}
+function newSession(){const existing=sessions.find(item=>!item.messages.length&&!item.chart);if(existing){switchSession(existing.id);return}session=blankSession();sessions.unshift(session);persist();applySessionState();closeHistory();$('#messageInput').focus()}
+function deleteSession(id){const target=sessions.find(item=>item.id===id);if(!target||!confirm(`Delete "${target.title}"?`))return;sessions=sessions.filter(item=>item.id!==id);if(accountToken)api('DELETE',`/api/consultations/${id}`).catch(()=>{});if(!sessions.length)sessions=[blankSession()];if(session.id===id)session=sessions[0];persist();applySessionState()}
+function closeHistory(){$('#consultation').classList.remove('history-open');$('#historyToggle').setAttribute('aria-expanded','false')}
+function messageRow(text,role){const row=document.createElement('div');row.className=`message ${role==='user'?'user':'guide'}`;if(role!=='user'){const avatar=document.createElement('div');avatar.className='avatar-small';avatar.textContent='W';row.appendChild(avatar)}const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.appendChild(bubble);return row}
 function addMessage(text,role='guide'){
-  const row=document.createElement('div');row.className=`message ${role}`;
-  if(role!=='user'){const avatar=document.createElement('div');avatar.className='avatar-small';avatar.textContent='W';row.appendChild(avatar)}const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.appendChild(bubble);if(role==='user')$('#quickPrompts').hidden=true;
-  $('#messages').appendChild(row);$('#messages').scrollTop=$('#messages').scrollHeight;
+  if(!session.messages.length)$('#messages').innerHTML='';
+  session.messages.push({role:role==='user'?'user':'guide',text});
+  if(role==='user'){$('#quickPrompts').hidden=true;if(!session.titleLocked&&!session.chart&&session.title==='New consultation')session.title=text.slice(0,40)}
+  $('#messages').appendChild(messageRow(text,role));$('#messages').scrollTop=$('#messages').scrollHeight;persist();
 }
 async function request(path,body){
   const response=await fetch(path,{signal:AbortSignal.timeout(45000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;
+}
+async function api(method,path,body){
+  const response=await fetch(path,{method,signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json',...(accountToken?{Authorization:`Bearer ${accountToken}`}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+  const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false){const error=new Error(data.error||'Request failed');error.status=response.status;throw error}return data;
 }
 function placeFromInput(value){
   const match=value.match(/(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)/);
@@ -54,7 +78,11 @@ $('#birthForm').addEventListener('submit',async event=>{
   const placeInput=$('#birthPlace').value.trim(),payload={dob:$('#dob').value,time:$('#birthTime').value,...placeFromInput(placeInput)};
   $('#calculationStatus').textContent='Calculating chart…';
   try{
-    const result=await request('/api/chart',payload);chart=result.chart;birthPayload=payload;transits=null;timeline=null;renderFacts();drawChart();$('#birthDetailsDialog').close();
+    const result=await request('/api/chart',payload);chart=result.chart;birthPayload=payload;transits=null;timeline=null;
+    if(session.chart&&session.messages.length){session=blankSession();sessions.unshift(session);history=[];$('#messages').innerHTML=''}
+    session.chart=chart;session.payload=payload;session.history=[];history=[];
+    const name=$('#fullName').value.trim();session.title=`${name||'Natal chart'} · ${chart.ascendant.sign} Asc`;session.titleLocked=true;
+    renderFacts();drawChart();$('#birthDetailsDialog').close();
     $('#calculationStatus').textContent=`Calculated ${chart.ascendant.sign} Ascendant · ${chart.placements.Moon.sign} Moon`;
     addMessage(`Calculated your tropical natal chart: ${chart.ascendant.sign} Ascendant, ${chart.placements.Sun.sign} Sun and ${chart.placements.Moon.sign} Moon. Ask me what any part means for you.`);
   }catch(error){$('#calculationStatus').textContent=error.message}
@@ -73,14 +101,34 @@ $('#chatForm').addEventListener('submit',async event=>{
         p.natalHouse=h?.house??null;
       }
     }
-    const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12)});addMessage(response.answer);history.push({role:'user',text},{role:'assistant',text:response.answer});
+    const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12)});history.push({role:'user',text},{role:'assistant',text:response.answer});session.history=history.slice(-40);addMessage(response.answer);
   }catch(error){addMessage(`I could not verify a response right now: ${error.message}`)}finally{busy=false}
 });
+$('#messageInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('#chatForm').requestSubmit()}});
 $('#messageInput').addEventListener('input',event=>{event.target.style.height='auto';event.target.style.height=`${Math.min(event.target.scrollHeight,120)}px`});
 document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>{$('#messageInput').value=button.dataset.question;$('#chatForm').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}));
 $('#themeToggle').addEventListener('click',()=>{const button=$('#themeToggle'),next=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=next?'dark':'';button.setAttribute('aria-pressed',String(next));button.setAttribute('aria-label',next?'Switch to light theme':'Switch to dark theme');localStorage.setItem('westernTheme',next?'dark':'light')});
 const savedTheme=localStorage.getItem('westernTheme');if(savedTheme==='dark'){document.documentElement.dataset.theme='dark';$('#themeToggle').setAttribute('aria-pressed','true')}
 $('#chartViewButton').addEventListener('click',()=>{$('#chartDialog').showModal()});
 $('#closeChart').addEventListener('click',()=>{$('#chartDialog').close()});
+$('#sidebarChartButton').addEventListener('click',()=>{closeHistory();$('#birthDetailsDialog').showModal()});$('#closeBirthDetails').addEventListener('click',()=>$('#birthDetailsDialog').close());
+$('#historyToggle').addEventListener('click',()=>{const open=$('#consultation').classList.toggle('history-open');$('#historyToggle').setAttribute('aria-expanded',String(open))});
+$('#closeHistory').addEventListener('click',closeHistory);$('#newSession').addEventListener('click',newSession);
 
-$('#openBirthForm').addEventListener('click',()=>{$('#consultation').classList.remove('history-open');$('#birthDetailsDialog').showModal()});$('#chatChartButton').addEventListener('click',()=>$('#birthDetailsDialog').showModal());$('#closeBirthDetails').addEventListener('click',()=>$('#birthDetailsDialog').close());$('#historyToggle').addEventListener('click',()=>{const open=$('#consultation').classList.toggle('history-open');$('#historyToggle').setAttribute('aria-expanded',String(open))});
+/* Accounts and cloud sync */
+function updateAccountUi(){const signedIn=Boolean(accountToken);$('#sidebarProfileName').textContent=signedIn?accountEmail:'Sign in or create account';$('#accountButton').classList.toggle('authenticated',signedIn);$('#logoutAccount').hidden=!signedIn;$('#accountForm').hidden=signedIn;$('#accountStatus').textContent=signedIn?`Signed in as ${accountEmail}. Your consultations sync to your account and stay saved on this browser.`:(accountsEnabled?'Create an account or sign in to sync your chat history across devices. Chats also remain saved on this browser.':'Accounts are not enabled on this server yet. Your chats stay saved on this browser.')}
+function setAccount(token,email){accountToken=token||'';accountEmail=email||'';try{token?sessionStorage.setItem('westernToken',token):sessionStorage.removeItem('westernToken');email?sessionStorage.setItem('westernEmail',email):sessionStorage.removeItem('westernEmail')}catch{}updateAccountUi()}
+const toCloud=item=>({id:item.id,title:item.title,payload:item.payload,chart:item.chart,history:item.history,messages:item.messages});
+const dirty=new Set();
+function scheduleSync(){if(!accountToken)return;dirty.add(session.id);clearTimeout(syncTimer);syncTimer=setTimeout(async()=>{const ids=[...dirty];dirty.clear();for(const id of ids){const target=sessions.find(item=>item.id===id);if(!target||(!target.messages.length&&!target.chart))continue;try{await api('PUT','/api/consultations',toCloud(target))}catch(error){if(error.status===401){setAccount('','');return}$('#accountStatus').textContent=`Chat sync paused: ${error.message}`}}},1500)}
+async function syncAll(){const remote=(await api('GET','/api/consultations')).consultations||[];const known=new Map(sessions.map(item=>[item.id,item]));for(const item of remote){const local=known.get(item.id);const fixed=repairSession({...item,titleLocked:true});if(!local)sessions.push(fixed);else if(new Date(fixed.updatedAt)>new Date(local.updatedAt)){Object.assign(local,fixed)}}
+  const remoteIds=new Set(remote.map(item=>item.id));for(const item of sessions){if(!remoteIds.has(item.id)&&(item.messages.length||item.chart))await api('PUT','/api/consultations',toCloud(item))}
+  const hasContent=item=>item.messages.length||item.chart;const keepBlank=!sessions.some(hasContent);sessions=sessions.filter(item=>hasContent(item)||(keepBlank&&item.id===session.id));if(!sessions.length)sessions=[blankSession()];if(!sessions.some(item=>item.id===session.id))session=[...sessions].sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt))[0];try{localStorage.setItem('westernSessions',JSON.stringify(sessions))}catch{}applySessionState()}
+async function authenticate(action){const email=$('#accountEmail').value.trim(),password=$('#accountPassword').value;$('#accountStatus').textContent=action==='register'?'Creating your account…':'Signing in…';try{const result=await api('POST',`/api/auth/${action}`,{email,password});$('#accountPassword').value='';setAccount(result.token,result.user.email);$('#accountStatus').textContent='Syncing your consultations…';await syncAll();updateAccountUi()}catch(error){updateAccountUi();$('#accountStatus').textContent=error.message}}
+$('#accountForm').addEventListener('submit',event=>{event.preventDefault();authenticate('login')});
+$('#registerAccount').addEventListener('click',()=>{if($('#accountForm').reportValidity())authenticate('register')});
+$('#logoutAccount').addEventListener('click',async()=>{try{await api('POST','/api/auth/logout')}catch{}setAccount('','')});
+$('#accountButton').addEventListener('click',()=>{closeHistory();updateAccountUi();$('#accountDialog').showModal()});$('#closeAccount').addEventListener('click',()=>$('#accountDialog').close());
+applySessionState();updateAccountUi();
+fetch('/api/accounts/status').then(r=>r.json()).then(data=>{accountsEnabled=Boolean(data.enabled);updateAccountUi()}).catch(()=>{});
+if(accountToken)syncAll().catch(error=>{if(error.status===401)setAccount('','');else $('#accountStatus').textContent=`Chat sync paused: ${error.message}`});
