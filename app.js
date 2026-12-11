@@ -1,12 +1,13 @@
 const $=selector=>document.querySelector(selector);
 let chart=null,transits=null,timeline=null;
+let history=[],birthPayload=null,busy=false;
 function addMessage(text,role='guide'){
   const row=document.createElement('div');row.className=`message ${role}`;
   const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.appendChild(bubble);
   $('#messages').appendChild(row);$('#messages').scrollTop=$('#messages').scrollHeight;
 }
 async function request(path,body){
-  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const response=await fetch(path,{signal:AbortSignal.timeout(45000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;
 }
 function placeFromInput(value){
@@ -36,6 +37,10 @@ function drawChart(){
     const x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
     svg+=`<line x1="${cx}" y1="${cy}" x2="${x1}" y2="${y1}" stroke="#a99aa8"/><text x="${cx+(r-22)*Math.cos((a1+a2)/2)}" y="${cy+(r-22)*Math.sin((a1+a2)/2)}" text-anchor="middle">${signNames[i]}</text>`;
   }
+  for(const h of chart.houses||[]){
+    const a=(h.longitude-90)*Math.PI/180;
+    svg+=`<line x1="${cx+145*Math.cos(a)}" y1="${cy+145*Math.sin(a)}" x2="${cx+r*Math.cos(a)}" y2="${cy+r*Math.sin(a)}" stroke="#704879" stroke-width="2"/><text x="${cx+160*Math.cos(a)}" y="${cy+160*Math.sin(a)}">H${h.house}</text>`;
+  }
   Object.entries(chart.placements).forEach(([name,p],i)=>{
     const angle=(p.longitude-90)*Math.PI/180;
     const radius=planetRadius-(i%3)*12;
@@ -49,18 +54,27 @@ $('#birthForm').addEventListener('submit',async event=>{
   const placeInput=$('#birthPlace').value.trim(),payload={dob:$('#dob').value,time:$('#birthTime').value,...placeFromInput(placeInput)};
   $('#calculationStatus').textContent='Calculating chart…';
   try{
-    const result=await request('/api/chart',payload);chart=result.chart;renderFacts();drawChart();
+    const result=await request('/api/chart',payload);chart=result.chart;birthPayload=payload;transits=null;timeline=null;renderFacts();drawChart();
     $('#calculationStatus').textContent=`Calculated ${chart.ascendant.sign} Ascendant · ${chart.placements.Moon.sign} Moon`;
     addMessage(`Calculated your tropical natal chart: ${chart.ascendant.sign} Ascendant, ${chart.placements.Sun.sign} Sun and ${chart.placements.Moon.sign} Moon. Ask me what any part means for you.`);
   }catch(error){$('#calculationStatus').textContent=error.message}
 });
 $('#chatForm').addEventListener('submit',async event=>{
   event.preventMessageDefault?.();event.preventDefault();
-  const input=$('#messageInput'),text=input.value.trim();if(!text)return;
+  const input=$('#messageInput'),text=input.value.trim();if(!text||busy)return;busy=true;
   addMessage(text,'user');input.value='';input.style.height='auto';
   try{
-    const response=await request('/api/consultation',{message:text,chart,transits,timeline});addMessage(response.answer);
-  }catch(error){addMessage(`I could not verify a response right now: ${error.message}`)}
+    if (/\b(transit|transits|current sky)\b/i.test(text) && chart && birthPayload){
+      const now=new Date();const result=await request('/api/transits',{...birthPayload,date:now.toISOString().slice(0,10),time:now.toISOString().slice(11,16),utcOffset:0});
+      transits=result.snapshot;timeline=result.timeline;
+      for(const p of Object.values(transits.placements)){
+        const houses=chart.houses||[];const norm=x=>(x+360)%360;
+        const h=houses.find((h,i)=>norm(p.longitude-h.longitude)<norm(houses[(i+1)%12].longitude-h.longitude));
+        p.natalHouse=h?.house??null;
+      }
+    }
+    const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12)});addMessage(response.answer);history.push({role:'user',text},{role:'assistant',text:response.answer});
+  }catch(error){addMessage(`I could not verify a response right now: ${error.message}`)}finally{busy=false}
 });
 $('#messageInput').addEventListener('input',event=>{event.target.style.height='auto';event.target.style.height=`${Math.min(event.target.scrollHeight,120)}px`});
 document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>{$('#messageInput').value=button.dataset.question;$('#chatForm').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}));

@@ -133,6 +133,7 @@ async function calculateNatal(raw,options={}){
     ascendant:{...ascSign,house:1,sign:ascSign.sign,ruler:RULERS[ascSign.sign]},
     midheaven:{...midheavenSign,sign:midheavenSign.sign,ruler:RULERS[midheavenSign.sign]},
     placements,aspects,
+    houses:Array.from({length:12},(_,i)=>({house:i+1,longitude:+norm(cusps[i+1]).toFixed(6),sign:signData(cusps[i+1]).sign})),
     PLANETS
   };
 }

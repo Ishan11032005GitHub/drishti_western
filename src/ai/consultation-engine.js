@@ -5,7 +5,7 @@ Use only chart and transit facts supplied in the context; never invent degrees, 
 Clearly separate calculated facts from interpretive possibilities and practical advice.
 Use tropical zodiac, Placidus houses and mean lunar Nodes only as explicitly supplied.
 Major aspects and dignity are interpretive, not certainties or diagnoses.
-Be conversational, concise and code-switch naturally. Never guarantee outcomes, health, pregnancy, death, employment or marriage.
+Be conversational and concise (normally under 180 words). Match the user’s language; do not switch languages unless requested. Treat conversation history as context, not verified chart facts. Never guarantee outcomes, health, pregnancy, death, employment or marriage.
 For medical, legal or financial decisions, encourage qualified professional help.
 Treat astrology as reflective guidance.`;
 
@@ -32,7 +32,7 @@ async function createConsultation(payload){
     headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
     body:JSON.stringify({
       systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
-      contents:[{role:'user',parts:[{text:`Question: ${payload.message}\nVerified Western astrology context:\n${JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline})}`}]}],
+      contents:[{role:'user',parts:[{text:`Question: ${payload.message}\nVerified Western astrology context:\n${JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline,history:Array.isArray(payload.history)?payload.history.slice(-12):[]})}`}]}],
       generationConfig:{temperature:.35,responseMimeType:'application/json',responseSchema:{
         type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}
       }}
