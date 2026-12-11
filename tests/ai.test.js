@@ -5,7 +5,7 @@ const {fallbackAnswer}=require('../src/ai/consultation-engine');
 test('fallback answer uses only supplied chart facts',()=>{
   const payload={message:'Explain my Sun',chart:{placements:{Sun:{sign:'Leo',house:5,degree:12,dignity:'domicile'}},aspects:[]}};
   const answer=fallbackAnswer(payload);
-  assert.match(answer,/Sun is in Leo/);
+  assert.match(answer,/Sun[^\n]*\n- \*\*Placement:\*\* Leo/);
   assert.match(answer,/house 5/);
   assert.match(answer,/domicile/);
 });
