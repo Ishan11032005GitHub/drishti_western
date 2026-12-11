@@ -77,17 +77,17 @@ function drawChart(){
 }
 let pendingBirth=null,awaitingBirth=false;
 const isPersonalQuestion=text=>/\b(?:my|me|i|i'm|im|i am|will i|should i|am i)\b/i.test(text)&&/\b(?:career|job|work|business|profession|marriage|married|love|relationship|partner|health|money|finance|financial|wealth|income|study|studies|education|exam|future|stuck|dasha|luck|reading|predict|prediction|horoscope|kundli|kundali|chart|life|timing|promotion|abroad|children|baby)\b/i.test(text);
-const ASK_BIRTH='I can read that properly from your chart. Send your birth date, time and place — for example “11 March 2005, 7:20 PM, Raipur” — and I’ll calculate it and answer your question.';
+const ASK_BIRTH='I can read that properly from your chart. Send your name, birth date, exact time and place — for example “Asha Verma, 11 March 2005, 7:20 PM, Raipur” — and I’ll calculate it and answer your question.';
 let heldQuestion='';
 
 const wantsChart=text=>/\b(?:generate|create|make|calculate|prepare|show|draw|build)\b.{0,35}\b(?:my\s+)?(?:birth\s+chart|natal\s+chart|chart|horoscope|kundli|kundali)\b|\b(?:birth\s+chart|natal\s+chart|horoscope|kundli|kundali)\b.{0,25}\b(?:generate|create|calculate|prepare)\b/i.test(text);
-const birthChatIntent=(text,parsed)=>wantsChart(text)||Boolean(parsed.dob&&(parsed.time||parsed.place||parsed.latitude!==undefined))||(!session.chart&&Boolean(parsed.dob)&&!/\?/.test(text))||(awaitingBirth&&Boolean(parsed.dob||parsed.time||parsed.place||parsed.latitude!==undefined));
+const birthChatIntent=(text,parsed)=>wantsChart(text)||Boolean(parsed.dob&&(parsed.time||parsed.place||parsed.latitude!==undefined))||(!session.chart&&Boolean(parsed.dob)&&!/\?/.test(text))||(awaitingBirth&&Boolean(parsed.dob||parsed.time||parsed.place||parsed.name||parsed.latitude!==undefined));
 async function createChart(birth){
   const payload={dob:birth.dob,time:birth.time};
   if(birth.latitude!==undefined&&birth.longitude!==undefined){payload.latitude=birth.latitude;payload.longitude=birth.longitude;payload.place=birth.place}else payload.place=birth.place;
   const result=await request('/api/chart',payload),resolved=result.resolved||{};
   chart=result.chart;transits=null;timeline=null;
-  birthPayload={dob:payload.dob,time:payload.time,place:resolved.place||payload.place,latitude:resolved.latitude??payload.latitude,longitude:resolved.longitude??payload.longitude,...(resolved.utcOffset!==null&&resolved.utcOffset!==undefined?{utcOffset:resolved.utcOffset}:{})};
+  birthPayload={name:birth.name,dob:payload.dob,time:payload.time,place:resolved.place||payload.place,latitude:resolved.latitude??payload.latitude,longitude:resolved.longitude??payload.longitude,...(resolved.utcOffset!==null&&resolved.utcOffset!==undefined?{utcOffset:resolved.utcOffset}:{})};
   if(session.chart&&session.messages.length){session=blankSession();sessions.unshift(session);history=[];$('#messages').innerHTML=''}
   session.chart=chart;session.payload=birthPayload;session.history=[];history=[];
   session.title=`${birth.name||'Natal chart'} · ${chart.ascendant.sign} Asc`;session.titleLocked=true;
@@ -97,6 +97,7 @@ async function createChart(birth){
 async function handleBirthChat(text,parsed){
   if(wantsChart(text)&&!parsed.dob&&!parsed.time&&!parsed.place&&!awaitingBirth&&session.chart){addMessage(`Your natal chart is already calculated: ${session.chart.ascendant.sign} Ascendant, ${session.chart.placements.Sun.sign} Sun and ${session.chart.placements.Moon.sign} Moon. To chart someone else, send their date, time and place of birth.`);return}
   pendingBirth=DrishtiBirth.merge(awaitingBirth?pendingBirth:null,parsed);
+  if(!pendingBirth.name&&session.payload&&session.payload.name&&(!pendingBirth.dob||pendingBirth.dob===session.payload.dob))pendingBirth.name=session.payload.name;
   const missing=DrishtiBirth.missing(pendingBirth);
   if(missing.length){awaitingBirth=true;addMessage(DrishtiBirth.askMissing(pendingBirth,'natal chart'));return}
   const birth=pendingBirth;
@@ -125,7 +126,7 @@ $('#chatForm').addEventListener('submit',async event=>{
   event.preventMessageDefault?.();event.preventDefault();
   const input=$('#messageInput'),text=input.value.trim();if(!text||busy)return;busy=true;
   addMessage(text,'user');input.value='';input.style.height='auto';
-  const parsedBirth=DrishtiBirth.parse(text,{awaiting:awaitingBirth});
+  const parsedBirth=DrishtiBirth.parse(text,{awaiting:awaitingBirth,expect:awaitingBirth?DrishtiBirth.expecting(pendingBirth):''});
   if(birthChatIntent(text,parsedBirth)){try{await handleBirthChat(text,parsedBirth)}finally{busy=false}return}
   if(!chart&&isPersonalQuestion(text)){heldQuestion=text;addMessage(ASK_BIRTH);busy=false;return}
   await askConsultation(text);

@@ -18,7 +18,11 @@ function searchLocations(query,fetchImpl=fetch){
   });
   return locationQueue;
 }
-async function prepareBirth(raw,search=searchLocations){
+async function timezoneForCoordinates(latitude,longitude){
+  const response=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&current=temperature_2m&timezone=auto`,{signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw new Error(`timezone lookup ${response.status}`);const data=await response.json();return data.timezone||'';
+}
+async function prepareBirth(raw,search=searchLocations,zoneFor=timezoneForCoordinates){
   const data={...raw},hasCoords=data.latitude!==undefined&&data.longitude!==undefined&&data.latitude!==''&&data.longitude!=='';
   if(!hasCoords&&data.place){
     let known=null;try{known=resolvePlace(data.place)}catch{known=null}
@@ -31,6 +35,11 @@ async function prepareBirth(raw,search=searchLocations){
       if(!match)throw Object.assign(new Error(`Birthplace “${data.place}” was not found. Try city, state or country.`),{statusCode:422});
       data.latitude=match.latitude;data.longitude=match.longitude;data.timezone=match.timeZone;data.place=match.label;
     }
+  }
+  if(hasCoords&&data.utcOffset===undefined&&!data.timezone){
+    let zone='';try{zone=await zoneFor(Number(data.latitude),Number(data.longitude))}catch{zone=''}
+    if(!zone)throw Object.assign(new Error('I could not work out the timezone for those coordinates, so I will not guess it. Please send the birthplace as a city name instead.'),{statusCode:422});
+    data.timezone=zone;
   }
   if(data.utcOffset===undefined&&data.timezone&&data.dob&&data.time)data.utcOffset=offsetForLocalTime(data.timezone,data.dob,data.time);
   return data;
