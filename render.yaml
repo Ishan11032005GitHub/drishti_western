@@ -12,8 +12,16 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: drishti-western-postgres
+          property: connectionString
       - key: AUTH_TOKEN_SECRET
         generateValue: true
       - key: FIELD_ENCRYPTION_KEY
-        sync: false
+        generateValue: true
+
+databases:
+  - name: drishti-western-postgres
+    plan: free
+    databaseName: drishti_western
+    user: drishti_western

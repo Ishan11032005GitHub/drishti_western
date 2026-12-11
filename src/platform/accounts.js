@@ -103,7 +103,13 @@ async function createAccounts({ readJson, json, env = process.env, logger = cons
     return out;
   }
 
-  return async function handle(req, res, url) {
+  async function health() {
+    if (!config.enabled) return { enabled: false, database: config.databaseUrl ? 'misconfigured' : 'not configured', missing: config.problems };
+    try { await pool.query('SELECT 1'); return { enabled: true, database: 'connected' }; }
+    catch (error) { return { enabled: true, database: 'unreachable', error: error.code || error.message }; }
+  }
+
+  const handle = async function handle(req, res, url) {
     if (!url.pathname.startsWith('/api/auth/') && url.pathname !== '/api/me' && !url.pathname.startsWith('/api/consultations') && url.pathname !== '/api/account' && url.pathname !== '/api/accounts/status') return false;
     try {
       if (req.method === 'GET' && url.pathname === '/api/accounts/status') { json(res, 200, { ok: true, enabled: config.enabled }); return true; }
@@ -145,6 +151,8 @@ async function createAccounts({ readJson, json, env = process.env, logger = cons
       return true;
     }
   };
+  handle.health = health;
+  return handle;
 }
 
 module.exports = { createAccounts, loadAccountConfig };
