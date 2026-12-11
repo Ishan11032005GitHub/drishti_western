@@ -76,6 +76,10 @@ function drawChart(){
   svg+='</svg>';$('#chartWheel').innerHTML=svg;
 }
 let pendingBirth=null,awaitingBirth=false;
+const isPersonalQuestion=text=>/\b(?:my|me|i|i'm|im|i am|will i|should i|am i)\b/i.test(text)&&/\b(?:career|job|work|business|profession|marriage|married|love|relationship|partner|health|money|finance|financial|wealth|income|study|studies|education|exam|future|stuck|dasha|luck|reading|predict|prediction|horoscope|kundli|kundali|chart|life|timing|promotion|abroad|children|baby)\b/i.test(text);
+const ASK_BIRTH='I can read that properly from your chart. Send your birth date, time and place — for example “11 March 2005, 7:20 PM, Raipur” — and I’ll calculate it and answer your question.';
+let heldQuestion='';
+
 const wantsChart=text=>/\b(?:generate|create|make|calculate|prepare|show|draw|build)\b.{0,35}\b(?:my\s+)?(?:birth\s+chart|natal\s+chart|chart|horoscope|kundli|kundali)\b|\b(?:birth\s+chart|natal\s+chart|horoscope|kundli|kundali)\b.{0,25}\b(?:generate|create|calculate|prepare)\b/i.test(text);
 const birthChatIntent=(text,parsed)=>wantsChart(text)||Boolean(parsed.dob&&(parsed.time||parsed.place||parsed.latitude!==undefined))||(!session.chart&&Boolean(parsed.dob)&&!/\?/.test(text))||(awaitingBirth&&Boolean(parsed.dob||parsed.time||parsed.place||parsed.latitude!==undefined));
 async function createChart(birth){
@@ -97,18 +101,13 @@ async function handleBirthChat(text,parsed){
   if(missing.length){awaitingBirth=true;addMessage(DrishtiBirth.askMissing(pendingBirth,'natal chart'));return}
   const birth=pendingBirth;
   addMessage(`Got it — ${birth.dob}, ${birth.time}, ${birth.place}. Calculating your natal chart now…`);
-  try{await createChart(birth);pendingBirth=null;awaitingBirth=false}
+  try{await createChart(birth);pendingBirth=null;awaitingBirth=false;if(heldQuestion){const question=heldQuestion;heldQuestion='';busy=true;await askConsultation(question)}}
   catch(error){
     if(/not found|not recognized/i.test(error.message)){pendingBirth={...birth,place:''};awaitingBirth=true;addMessage(`I couldn’t find “${birth.place}”. Please send the birthplace as city, state or country — for example “Raipur, Chhattisgarh”.`)}
     else{pendingBirth=null;awaitingBirth=false;addMessage(`I couldn’t calculate the chart: ${error.message}. Please check the date, time and place and send them again.`)}
   }
 }
-$('#chatForm').addEventListener('submit',async event=>{
-  event.preventMessageDefault?.();event.preventDefault();
-  const input=$('#messageInput'),text=input.value.trim();if(!text||busy)return;busy=true;
-  addMessage(text,'user');input.value='';input.style.height='auto';
-  const parsedBirth=DrishtiBirth.parse(text,{awaiting:awaitingBirth});
-  if(birthChatIntent(text,parsedBirth)){try{await handleBirthChat(text,parsedBirth)}finally{busy=false}return}
+async function askConsultation(text){
   try{
     if (/\b(transit|transits|current sky)\b/i.test(text) && chart && birthPayload){
       const now=new Date();const result=await request('/api/transits',{...birthPayload,date:now.toISOString().slice(0,10),time:now.toISOString().slice(11,16),utcOffset:0});
@@ -121,6 +120,15 @@ $('#chatForm').addEventListener('submit',async event=>{
     }
     const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12)});history.push({role:'user',text},{role:'assistant',text:response.answer});session.history=history.slice(-40);addMessage(response.answer);
   }catch(error){addMessage(`I could not verify a response right now: ${error.message}`)}finally{busy=false}
+}
+$('#chatForm').addEventListener('submit',async event=>{
+  event.preventMessageDefault?.();event.preventDefault();
+  const input=$('#messageInput'),text=input.value.trim();if(!text||busy)return;busy=true;
+  addMessage(text,'user');input.value='';input.style.height='auto';
+  const parsedBirth=DrishtiBirth.parse(text,{awaiting:awaitingBirth});
+  if(birthChatIntent(text,parsedBirth)){try{await handleBirthChat(text,parsedBirth)}finally{busy=false}return}
+  if(!chart&&isPersonalQuestion(text)){heldQuestion=text;addMessage(ASK_BIRTH);busy=false;return}
+  await askConsultation(text);
 });
 $('#messageInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('#chatForm').requestSubmit()}});
 $('#messageInput').addEventListener('input',event=>{event.target.style.height='auto';event.target.style.height=`${Math.min(event.target.scrollHeight,120)}px`});
