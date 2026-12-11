@@ -29,7 +29,7 @@ async function prepareBirth(raw,search=searchLocations,zoneFor=timezoneForCoordi
     if(known){data.latitude=known.latitude;data.longitude=known.longitude;data.timezone=data.timezone||known.timezone}
     else{
       const parts=String(data.place).split(',').map(part=>part.trim()).filter(Boolean),rest=parts.slice(1).join(' ').toLowerCase();
-      let list=[];try{list=await search(parts[0]||data.place)}catch(error){throw Object.assign(new Error('I could not look up that city right now. Please try again in a moment.'),{statusCode:502})}
+      let list=[];try{try{list=await search(parts[0]||data.place)}catch{await new Promise(resolve=>setTimeout(resolve,400));list=await search(parts[0]||data.place)}}catch(error){throw Object.assign(new Error('I could not look up that city right now. Please try again in a moment.'),{statusCode:502})}
       list=[...list].sort((a,b)=>(b.countryCode==='IN')-(a.countryCode==='IN'));
       const match=(rest&&list.find(item=>rest.split(/\s+/).every(word=>item.label.toLowerCase().includes(word))))||list[0];
       if(!match)throw Object.assign(new Error(`Birthplace “${data.place}” was not found. Try city, state or country.`),{statusCode:422});
