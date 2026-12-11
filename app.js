@@ -125,17 +125,19 @@ async function handleBirthChat(text,parsed){
 }
 async function askConsultation(text){
   try{
-    if (/\b(transit|transits|current sky)\b/i.test(text) && chart && birthPayload){
-      const now=new Date();const result=await request('/api/transits',{...birthPayload,date:now.toISOString().slice(0,10),time:now.toISOString().slice(11,16),utcOffset:0});
-      transits=result.snapshot;timeline=result.timeline;
-      for(const p of Object.values(transits.placements)){
-        const houses=chart.houses||[];const norm=x=>(x+360)%360;
-        const h=houses.find((h,i)=>norm(p.longitude-h.longitude)<norm(houses[(i+1)%12].longitude-h.longitude));
-        p.natalHouse=h?.house??null;
-      }
+    if(chart&&birthPayload&&(!transits||Date.now()-(transits.fetchedAt||0)>6*3600*1000)){
+      try{
+        const now=new Date();const result=await request('/api/transits',{...birthPayload,date:now.toISOString().slice(0,10),time:now.toISOString().slice(11,16),utcOffset:0});
+        transits=result.snapshot;timeline=result.timeline;transits.fetchedAt=Date.now();
+        for(const p of Object.values(transits.placements)){
+          const houses=chart.houses||[];const norm=x=>(x+360)%360;
+          const h=houses.find((h,i)=>norm(p.longitude-h.longitude)<norm(houses[(i+1)%12].longitude-h.longitude));
+          p.natalHouse=h?.house??null;
+        }
+      }catch{}
     }
     const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12)});history.push({role:'user',text},{role:'assistant',text:response.answer});session.history=history.slice(-40);addMessage(response.answer);
-  }catch(error){addMessage(`I could not verify a response right now: ${error.message}`)}finally{busy=false}
+  }catch(error){addMessage('I hit a snag reaching the reading service. Give it a moment and ask again — your chart is saved.')}finally{busy=false}
 }
 $('#chatForm').addEventListener('submit',async event=>{
   event.preventMessageDefault?.();event.preventDefault();

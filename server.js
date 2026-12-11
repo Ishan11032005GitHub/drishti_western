@@ -4,7 +4,7 @@ const path=require('path');
 const {URL}=require('url');
 const {calculateNatal,calculateTransit}=require('./src/astrology/chart-engine');
 const {findTransitTimeline}=require('./src/astrology/transit-timeline');
-const {createConsultation}=require('./src/ai/consultation-engine');
+const {createConsultation,fallbackAnswer}=require('./src/ai/consultation-engine');
 const {createAccounts}=require('./src/platform/accounts');
 const {searchLocations,prepareBirth}=require('./src/platform/geocode');
 
@@ -49,7 +49,7 @@ async function handle(req,res,url){
       if(req.method==='POST'&&url.pathname==='\/api\/consultation'){
         const raw=await readJson(req);
         try{const answer=await createConsultation({...raw,geminiApiKey:process.env.GEMINI_API_KEY,geminiModel:process.env.GEMINI_MODEL||'gemini-2.0-flash',aiTimeoutMs:Number(process.env.AI_TIMEOUT_MS||30000)});return json(res,200,{ok:true,...answer})}
-        catch(error){console.error('Consultation AI unavailable:',error.message);return json(res,200,{ok:true,answer:'I could not verify a semantic response right now. I can still explain the calculated placements and traditional possibilities shown in your chart.',source:'safe-fallback',confidence:'low'})}
+        catch(error){console.error('Consultation AI unavailable:',error.message);return json(res,200,{ok:true,answer:fallbackAnswer(raw),source:'deterministic-fallback',confidence:'medium'})}
       }
       return json(res,404,{ok:false,error:'Not found'});
     }catch(error){console.error(error);return json(res,error.statusCode||422,{ok:false,error:error.message})}

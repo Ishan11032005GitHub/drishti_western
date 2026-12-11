@@ -13,3 +13,12 @@ test('fallback answer uses only supplied chart facts',()=>{
 test('fallback answer fails honestly without chart',()=>{
   assert.match(fallbackAnswer({message:'Hello',chart:null}),/I'll need your chart/);
 });
+
+test('verifyAnswer flags contradictions and topic fallbacks are grounded',()=>{
+  const {verifyAnswer,topicAnswer}=require('../src/ai/answer-grounding');
+  const chart={ascendant:{sign:'Libra'},placements:{Sun:{sign:'Pisces',house:6},Venus:{sign:'Pisces',house:6},Moon:{sign:'Aries',house:7},Saturn:{sign:'Leo',house:11}}};
+  assert.ok(verifyAnswer('Your Sun is in Aries and Scorpio rising.',{chart}).length>=2);
+  assert.equal(verifyAnswer('Your Sun in Pisces is gentle.',{chart}).length,0);
+  const love=topicAnswer({chart,message:'what about my love life?'});
+  assert.match(love,/Venus/);assert.match(love,/Pushback/);
+});

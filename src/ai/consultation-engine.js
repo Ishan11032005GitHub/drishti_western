@@ -1,4 +1,5 @@
 const {SIGNS,HOUSES,ASPECTS}=require('./knowledge');
+const {verifyAnswer,topicAnswer}=require('./answer-grounding');
 
 const SYSTEM_INSTRUCTIONS=`You are Jeevaniti Western Astrology AI, a warm, modern Western astrology guide.
 
@@ -38,33 +39,49 @@ function fallbackAnswer(payload){
     lines.push('','Pushback: these are tendencies, not certainties — astrology is a reflective lens, and your choices matter more.','','Want to go deeper into love, work, or what is happening right now?');
     return lines.join('\n');
   }
+  const topic=topicAnswer(payload);if(topic)return topic;
   if(chart.aspects?.length){
     const a=chart.aspects.slice(0,3).map(x=>`${x.from} ${x.name.toLowerCase()} ${x.to}`).join(', ');
     return `The strongest threads in your chart are ${a}. Think of them as built-in tendencies — some give you ease, some ask you to push a little — not fixed outcomes. Which one would you like me to unpack first?`;
   }
   return `Your chart has ${article(chart.ascendant?.sign||'A')} ${chart.ascendant?.sign||'Ascendant'} rising, which colours how you come across. Tell me what's on your mind and I'll look at it through your chart.`;
 }
-async function createConsultation(payload){
-  if(!payload.geminiApiKey) return {answer:fallbackAnswer(payload),source:'deterministic-fallback',confidence:'medium'};
+async function askGemini(payload,issues){
   const model=encodeURIComponent(payload.geminiModel||'gemini-2.0-flash');
-  const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
-    method:'POST',
-    headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
-    body:JSON.stringify({
-      systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
-      contents:[{role:'user',parts:[{text:`Question: ${payload.message}\nVerified Western astrology context:\n${JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline,history:Array.isArray(payload.history)?payload.history.slice(-12):[]})}`}]}],
-      generationConfig:{temperature:.35,responseMimeType:'application/json',responseSchema:{
-        type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}
-      }}
-    }),
-    signal:AbortSignal.timeout(Number(payload.aiTimeoutMs||30000))
-  });
-  if(!response.ok) throw new Error(`Gemini returned ${response.status}`);
-  const body=await response.json();
-  const text=(body.candidates||[]).flatMap(c=>c.content?.parts||[]).map(p=>p.text||'').join('').trim();
-  if(!text) throw new Error('Gemini returned an empty response');
-  let parsed;
-  try{parsed=JSON.parse(text)}catch{parsed={answer:text,confidence:'medium'}}
-  return{...parsed,source:'gemini-grounded'};
+  const context=JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline,history:Array.isArray(payload.history)?payload.history.slice(-12):[]});
+  const fix=issues?.length?`\nYour previous draft had errors. Fix them and keep the friendly tone: ${issues.join(' ')}`:'';
+  let lastError;
+  for(let attempt=0;attempt<3;attempt+=1){
+    try{
+      const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+        method:'POST',
+        headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
+          contents:[{role:'user',parts:[{text:`Question: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
+          generationConfig:{temperature:.45,responseMimeType:'application/json',responseSchema:{type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}}}
+        }),
+        signal:AbortSignal.timeout(Number(payload.aiTimeoutMs||30000))
+      });
+      if(!response.ok){lastError=new Error(`Gemini returned ${response.status}`);if(response.status===429||response.status>=500){await new Promise(r=>setTimeout(r,700*(attempt+1)));continue}throw lastError}
+      const body=await response.json();
+      const text=(body.candidates||[]).flatMap(c=>c.content?.parts||[]).map(p=>p.text||'').join('').trim();
+      if(!text){lastError=new Error('Gemini returned an empty response');continue}
+      try{return JSON.parse(text)}catch{return{answer:text,confidence:'medium'}}
+    }catch(error){lastError=error;if(!/Gemini returned (?:429|5\d\d)/.test(error.message)&&error.name!=='TimeoutError'&&error.name!=='TypeError')break}
+  }
+  throw lastError||new Error('Gemini unavailable');
+}
+async function createConsultation(payload){
+  if(!payload.geminiApiKey)return{answer:fallbackAnswer(payload),source:'deterministic-fallback',confidence:'medium'};
+  try{
+    let parsed=await askGemini(payload),issues=verifyAnswer(parsed.answer,payload);
+    if(issues.length){try{parsed=await askGemini(payload,issues);issues=verifyAnswer(parsed.answer,payload)}catch{}}
+    if(issues.length)return{answer:fallbackAnswer(payload),source:'verified-fallback',confidence:'medium'};
+    return{...parsed,source:'gemini-grounded'};
+  }catch(error){
+    console.error('Gemini failed, using grounded fallback:',error.message);
+    return{answer:fallbackAnswer(payload),source:'deterministic-fallback',confidence:'medium'};
+  }
 }
 module.exports={createConsultation,fallbackAnswer,SYSTEM_INSTRUCTIONS};
