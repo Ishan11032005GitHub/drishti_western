@@ -30,7 +30,7 @@ function bigThree(chart){
 }
 function fallbackAnswer(payload){
   const chart=payload.chart,message=String(payload.message||'');
-  if(!chart?.placements)return "I'm happy to talk about Western astrology in general. For anything about you personally, though, I'll need your chart. Send your name, birth date, exact time and place, and I'll calculate it first.";
+  if(!chart?.placements)return "I'm happy to talk Western astrology in general. For anything personal I need your chart first.\n\n**Send me:**\n- **Name**\n- **Date of birth**\n- **Exact time of birth**\n- **Place of birth** (city, state)\n\nFor example: “Asha Verma, 12 April 1992, 8:30 AM, Raipur”.";
   const planet=message.match(/\b(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto)\b/i)?.[1];
   const name=planet?Object.keys(chart.placements).find(p=>p.toLowerCase()===planet.toLowerCase()):null;
   if(name){

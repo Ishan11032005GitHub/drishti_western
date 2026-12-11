@@ -2,7 +2,7 @@ const $=selector=>document.querySelector(selector);
 let chart=null,transits=null,timeline=null;
 let history=[],birthPayload=null,busy=false;
 const makeId=()=>globalThis.crypto?.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
-const WELCOME='Welcome. Send your birth date, time and place — for example “12 April 1992, 8:30 AM, Raipur” — and I’ll calculate your natal chart. Or ask a general Western astrology question.';
+const WELCOME='**Welcome to your Western chart guide.**\n\n**To start, send:**\n- **Name**\n- **Date of birth**\n- **Exact time of birth**\n- **Place of birth** (city, state)\n\nFor example: “Asha Verma, 12 April 1992, 8:30 AM, Raipur”. Or just ask a general Western astrology question.';
 const blankSession=()=>({id:makeId(),title:'New consultation',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],history:[],payload:null,chart:null});
 const repairSession=item=>{const s=item&&typeof item==='object'?item:blankSession();if(!s.id)s.id=makeId();if(!s.title)s.title='New consultation';if(!s.createdAt)s.createdAt=new Date().toISOString();if(!s.updatedAt)s.updatedAt=s.createdAt;if(!Array.isArray(s.messages))s.messages=[];if(!Array.isArray(s.history))s.history=[];if(!s.payload||typeof s.payload!=='object')s.payload=null;if(!s.chart||typeof s.chart!=='object')s.chart=null;return s};
 const readStore=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');return value??fallback}catch{return fallback}};
@@ -105,7 +105,7 @@ function drawChart(){
 }
 let pendingBirth=null,awaitingBirth=false;
 const isPersonalQuestion=text=>/\b(?:my|me|i|i'm|im|i am|will i|should i|am i)\b/i.test(text)&&/\b(?:career|job|work|business|profession|marriage|married|love|relationship|partner|health|money|finance|financial|wealth|income|study|studies|education|exam|future|stuck|dasha|luck|reading|predict|prediction|horoscope|kundli|kundali|chart|life|timing|promotion|abroad|children|baby)\b/i.test(text);
-const ASK_BIRTH='I can read that properly from your chart. Send your name, birth date, exact time and place — for example “Asha Verma, 11 March 2005, 7:20 PM, Raipur” — and I’ll calculate it and answer your question.';
+const ASK_BIRTH='**To read your chart, I need:**\n- **Name**\n- **Date of birth** (e.g. 11 March 2005)\n- **Exact time of birth** (e.g. 7:20 PM)\n- **Place of birth** (city, state)\n\nSend them in one message, in any order — for example “Asha Verma, 11 March 2005, 7:20 PM, Raipur” — and I’ll calculate it and answer your question.';
 let heldQuestion='';
 
 const wantsChart=text=>/\b(?:generate|create|make|calculate|prepare|show|draw|build)\b.{0,35}\b(?:my\s+)?(?:birth\s+chart|natal\s+chart|chart|horoscope|kundli|kundali)\b|\b(?:birth\s+chart|natal\s+chart|horoscope|kundli|kundali)\b.{0,25}\b(?:generate|create|calculate|prepare)\b/i.test(text);

@@ -11,7 +11,7 @@ test('fallback answer uses only supplied chart facts',()=>{
 });
 
 test('fallback answer fails honestly without chart',()=>{
-  assert.match(fallbackAnswer({message:'Hello',chart:null}),/I'll need your chart/);
+  assert.match(fallbackAnswer({message:'Hello',chart:null}),/need your chart first/);
 });
 
 test('verifyAnswer flags contradictions and topic fallbacks are grounded',()=>{
