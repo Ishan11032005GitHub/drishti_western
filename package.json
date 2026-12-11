@@ -11,8 +11,10 @@
     "migrate": "node scripts/migrate.js"
   },
   "dependencies": {
+    "all-the-cities": "^3.1.0",
     "astrosk-wasm": "^0.3.1",
     "pg": "^8.23.1",
-    "redis": "^6.4.0"
+    "redis": "^6.4.0",
+    "tz-lookup": "^6.1.25"
   }
 }

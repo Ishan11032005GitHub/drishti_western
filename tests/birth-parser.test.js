@@ -30,3 +30,8 @@ test('name, date, time and place are all required and asked for first',()=>{
   for(const text of ['Asha Verma, 11 March 2005, 7:20 PM, Raipur','my name is Asha, born 11 March 2005 at 7:20 PM in Raipur','I am Asha Verma, 11/03/2005 19:20 Raipur']){const r=B.parse(text);assert.deepEqual(B.missing(r),[],text);assert.match(r.name,/^Asha/);assert.equal(r.place,'Raipur')}
   assert.match(B.askMissing(B.parse('11 March 2005, 7:20 PM, Raipur')),/still need your name/);
 });
+
+test('offline city search covers world cities',()=>{
+  const {searchOffline}=require('../src/astrology/offline-cities');
+  assert.equal(searchOffline('Lisbon')[0].timeZone,'Europe/Lisbon');
+});

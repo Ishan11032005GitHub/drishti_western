@@ -1,6 +1,7 @@
 'use strict';
 const {offsetForLocalTime,resolvePlace}=require('../astrology/chart-engine');
 const {stateCapital}=require('../astrology/state-capitals');
+const {searchOffline}=require('../astrology/offline-cities');
 const {fallbackSearch}=require('../astrology/geo-fallback');
 const locationCache=new Map();let locationQueue=Promise.resolve(),lastLocationRequest=0;
 function searchLocations(query,fetchImpl=fetch){
@@ -16,14 +17,14 @@ function searchLocations(query,fetchImpl=fetch){
       if(!response.ok)throw Object.assign(new Error('City search is temporarily unavailable.'),{statusCode:502});
       data=await response.json();
     }catch(error){
-      const extra=fetchImpl===fetch?await fallbackSearch(query):[];
+      const extra=fetchImpl===fetch?(searchOffline(query).length?searchOffline(query):await fallbackSearch(query)):[];
       if(extra.length){locationCache.set(key,extra);return extra}
       throw error;
     }
     const seen=new Set();
     const locations=(data.results||[]).map(item=>({label:[item.name,item.admin1,item.country].filter((part,index,all)=>part&&all.indexOf(part)===index).join(', '),latitude:Number(item.latitude),longitude:Number(item.longitude),timeZone:item.timezone||'',countryCode:item.country_code||''}))
       .filter(item=>Number.isFinite(item.latitude)&&Number.isFinite(item.longitude)&&!seen.has(item.label)&&seen.add(item.label));
-    if(!locations.length&&fetchImpl===fetch){const extra=await fallbackSearch(query);if(extra.length)return extra}
+    if(!locations.length&&fetchImpl===fetch){const extra=searchOffline(query).length?searchOffline(query):await fallbackSearch(query);if(extra.length)return extra}
     locationCache.set(key,locations);if(locationCache.size>500)locationCache.delete(locationCache.keys().next().value);
     return locations;
   });
