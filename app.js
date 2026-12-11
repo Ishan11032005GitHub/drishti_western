@@ -189,3 +189,11 @@ if(window.DrishtiBridge)DrishtiBridge.wireTabs(()=>({token:accountToken,email:ac
 applySessionState();updateAccountUi();
 fetch('/api/accounts/status').then(r=>r.json()).then(data=>{accountsEnabled=Boolean(data.enabled);updateAccountUi()}).catch(()=>{});
 if(accountToken)syncAll().catch(error=>{if(error.status===401)setAccount('','');else $('#accountStatus').textContent=`Chat sync paused: ${error.message}`});
+
+// Tapping anywhere outside the chat list closes it.
+document.addEventListener('pointerdown',event=>{
+  const consultation=$('#consultation');
+  if(!consultation.classList.contains('history-open'))return;
+  if(event.target.closest('.profile-panel,#historyToggle,dialog,#accountDialog'))return;
+  closeHistory();
+},true);
