@@ -8,7 +8,10 @@ const repairSession=item=>{const s=item&&typeof item==='object'?item:blankSessio
 const readStore=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');return value??fallback}catch{return fallback}};
 let sessions=readStore('westernSessions',null);
 sessions=Array.isArray(sessions)&&sessions.length?sessions.map(repairSession):[blankSession()];
-let session=sessions.find(item=>!item.messages.length&&!item.chart);if(!session){session=blankSession();sessions.unshift(session)}
+const reloading=(()=>{try{const seen=sessionStorage.getItem('westernTab')==='1';sessionStorage.setItem('westernTab','1');return seen}catch{return false}})();
+let session=reloading?sessions.find(item=>item.id===localStorage.getItem('westernActiveSession')&&(item.messages.length||item.chart)):null;
+if(!session)session=sessions.find(item=>!item.messages.length&&!item.chart);
+if(!session){session=blankSession();sessions.unshift(session)}
 const bridgeOpen=window.DrishtiBridge?DrishtiBridge.adopt('westernToken','westernEmail'):{open:''};let pendingOpen=bridgeOpen.open,otherSessions=[];
 let accountToken=sessionStorage.getItem('westernToken')||'',accountEmail=sessionStorage.getItem('westernEmail')||'',syncTimer=null,accountsEnabled=true;
 const hasContent=item=>Boolean(item.messages.length||item.chart);
