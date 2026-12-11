@@ -38,6 +38,8 @@ async function prepareBirth(raw,search=searchLocations,zoneFor=timezoneForCoordi
   }
   if(hasCoords&&data.utcOffset===undefined&&!data.timezone){
     let zone='';try{zone=await zoneFor(Number(data.latitude),Number(data.longitude))}catch{zone=''}
+    const lat=Number(data.latitude),lon=Number(data.longitude);
+    if(!zone&&lat>=6&&lat<=36&&lon>=68&&lon<=97.5)zone='Asia/Kolkata';
     if(!zone)throw Object.assign(new Error('I could not work out the timezone for those coordinates, so I will not guess it. Please send the birthplace as a city name instead.'),{statusCode:422});
     data.timezone=zone;
   }

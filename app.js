@@ -29,8 +29,21 @@ function addMessage(text,role='guide'){
   if(role==='user'){$('#quickPrompts').hidden=true;if(!session.titleLocked&&!session.chart&&session.title==='New consultation')session.title=text.slice(0,40)}
   $('#messages').appendChild(messageRow(text,role));$('#messages').scrollTop=$('#messages').scrollHeight;persist();
 }
+
+async function retryFetch(url,options={},{tries=3,timeout=30000}={}){
+  let last=null;
+  for(let attempt=0;attempt<tries;attempt+=1){
+    try{
+      const response=await fetch(url,{...options,signal:AbortSignal.timeout(timeout)});
+      if(![502,503,504].includes(response.status)||attempt===tries-1)return response;
+      last=new Error(`Server is waking up (${response.status})`);
+    }catch(error){last=error}
+    await new Promise(resolve=>setTimeout(resolve,900*(attempt+1)));
+  }
+  throw last||new Error('Network request failed');
+}
 async function request(path,body){
-  const response=await fetch(path,{signal:AbortSignal.timeout(45000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const response=await retryFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},{tries:3,timeout:45000});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;
 }
 async function api(method,path,body){
@@ -105,7 +118,7 @@ async function handleBirthChat(text,parsed){
   addMessage(`Got it — ${birth.dob}, ${birth.time}, ${birth.place}. Calculating your natal chart now…`);
   try{await createChart(birth);pendingBirth=null;awaitingBirth=false;if(heldQuestion){const question=heldQuestion;heldQuestion='';busy=true;await askConsultation(question)}}
   catch(error){
-    if(/not found|not recognized/i.test(error.message)){pendingBirth={...birth,place:''};awaitingBirth=true;addMessage(`I couldn’t find “${birth.place}”. Please send the birthplace as city, state or country — for example “Raipur, Chhattisgarh”.`)}
+    if(/not found|not recognized/i.test(error.message)){pendingBirth={...birth,place:''};awaitingBirth=true;addMessage(`I couldn’t find “${birth.place}”. Please send the birthplace as city, state or country — for example “Raipur, Chhattisgarh”, or as coordinates like “21.2514, 81.6296”.`)}
     else{pendingBirth=null;awaitingBirth=false;addMessage(`I couldn’t calculate the chart: ${error.message}. Please check the date, time and place and send them again.`)}
   }
 }
