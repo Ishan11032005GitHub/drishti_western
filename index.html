@@ -4,48 +4,58 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#20162c">
+  <meta name="description" content="Jeevaniti Western — tropical astrology, insight not prediction.">
   <title>Jeevaniti Western Astrology AI</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=1.1.0">
 </head>
 <body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Jeevaniti Western Astrology home">
         <span class="brand-mark" aria-hidden="true">JW</span>
         <span><strong>JEEVANITI <b>WESTERN</b></strong><small>Tropical astrology · Insight, not prediction</small></span>
       </a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false"><span>☾</span><span class="knob"></span><span>☀</span></button>
+      <div class="top-actions"><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="theme-icon theme-moon" aria-hidden="true">☾</span><span class="theme-knob" aria-hidden="true"></span><span class="theme-icon theme-sun" aria-hidden="true">☀</span></button></div>
     </header>
-    <section class="consultation">
+    <section class="consultation" id="consultation">
       <aside class="profile-panel">
         <div class="panel-intro">
           <span class="eyebrow">Your natal chart</span>
-          <h1>Look beneath the surface.</h1>
           <p>Generate a tropical chart with Placidus houses, major aspects and precise transit context.</p>
         </div>
+        <section id="chartFacts" class="chart-facts" hidden>
+          <div class="session-heading"><strong>Chart essentials</strong></div>
+          <div id="factCards"></div>
+        </section>
+        <dialog id="birthDetailsDialog" class="birth-details-dialog"><button class="dialog-close" id="closeBirthDetails" type="button" aria-label="Close birth details">x</button>
         <form id="birthForm" class="birth-form">
+          <div class="form-heading"><span>Generate your natal chart</span><small>Enter the exact birth details</small></div>
           <label>Full name<input id="fullName" autocomplete="name" placeholder="Optional"></label>
           <div class="form-grid">
             <label>Date of birth<input id="dob" type="date" required></label>
             <label>Birth time<input id="birthTime" type="time" required></label>
           </div>
           <label>Birthplace<input id="birthPlace" type="text" placeholder="City or coordinates" required></label>
-          <button class="generate" type="submit">Generate natal chart</button>
-          <div id="calculationStatus" class="status" aria-live="polite">Calculations run locally in the browser session.</div>
-        </form>
-        <section id="chartFacts" class="chart-facts" hidden>
-          <h2>Chart essentials</h2>
-          <div id="factCards"></div>
-        </section>
+          <button class="save-details" type="submit">Generate natal chart</button>
+          <div id="calculationStatus" class="privacy" aria-live="polite">Calculations run locally in the browser session.</div>
+        </form></dialog>
+        <div class="sidebar-footer">
+          <button id="openBirthForm" type="button"><span class="profile-avatar" aria-hidden="true">W</span><span>Generate my natal chart</span></button>
+        </div>
       </aside>
-      <section class="chat-panel">
+      <section class="chat-panel" aria-label="Western consultation chat">
         <div class="chat-head"><a class="mode-switch" href="https://drishti-2oe9.onrender.com/">Vedic astrology</a>
-          <div class="guide-avatar" aria-hidden="true">W</div>
+          <button id="historyToggle" class="history-toggle" type="button" aria-label="Show chart panel" aria-expanded="false">☰</button>
+          <div class="guide-avatar" aria-hidden="true"><span>W</span></div>
           <div><h2>Western guide</h2><p><i></i> Chart-grounded consultation</p></div>
-          <button id="chartViewButton" class="view-chart" type="button" disabled>View chart</button>
+          <div class="chat-head-actions"><button id="chatChartButton" class="chat-kundli-button" type="button">Birth chart</button><button id="chartViewButton" class="chat-kundli-button" type="button" disabled>View chart</button></div>
         </div>
         <div id="messages" class="messages" aria-live="polite">
-          <div class="message guide"><div class="bubble">Welcome. Generate a birth chart or ask a general Western astrology question to begin.</div></div>
+          <div class="message guide"><div class="avatar-small">W</div><div class="bubble">Welcome. Generate a birth chart or ask a general Western astrology question to begin.</div></div>
         </div>
         <div id="quickPrompts" class="quick-prompts">
           <button type="button" data-question="What are my strongest natal themes?">Strongest themes</button>
@@ -54,7 +64,7 @@
         </div>
         <form id="chatForm" class="composer">
           <textarea id="messageInput" rows="1" placeholder="Ask about your chart..." aria-label="Your message"></textarea>
-          <button type="submit" aria-label="Send message">↑</button>
+          <button type="submit" aria-label="Send message"><span aria-hidden="true">↑</span></button>
         </form>
         <p class="disclaimer">Western astrology is reflective guidance, not a guarantee or substitute for qualified professional advice.</p>
       </section>

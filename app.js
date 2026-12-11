@@ -3,7 +3,7 @@ let chart=null,transits=null,timeline=null;
 let history=[],birthPayload=null,busy=false;
 function addMessage(text,role='guide'){
   const row=document.createElement('div');row.className=`message ${role}`;
-  const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.appendChild(bubble);
+  if(role!=='user'){const avatar=document.createElement('div');avatar.className='avatar-small';avatar.textContent='W';row.appendChild(avatar)}const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.appendChild(bubble);if(role==='user')$('#quickPrompts').hidden=true;
   $('#messages').appendChild(row);$('#messages').scrollTop=$('#messages').scrollHeight;
 }
 async function request(path,body){
@@ -54,7 +54,7 @@ $('#birthForm').addEventListener('submit',async event=>{
   const placeInput=$('#birthPlace').value.trim(),payload={dob:$('#dob').value,time:$('#birthTime').value,...placeFromInput(placeInput)};
   $('#calculationStatus').textContent='Calculating chart…';
   try{
-    const result=await request('/api/chart',payload);chart=result.chart;birthPayload=payload;transits=null;timeline=null;renderFacts();drawChart();
+    const result=await request('/api/chart',payload);chart=result.chart;birthPayload=payload;transits=null;timeline=null;renderFacts();drawChart();$('#birthDetailsDialog').close();
     $('#calculationStatus').textContent=`Calculated ${chart.ascendant.sign} Ascendant · ${chart.placements.Moon.sign} Moon`;
     addMessage(`Calculated your tropical natal chart: ${chart.ascendant.sign} Ascendant, ${chart.placements.Sun.sign} Sun and ${chart.placements.Moon.sign} Moon. Ask me what any part means for you.`);
   }catch(error){$('#calculationStatus').textContent=error.message}
@@ -78,7 +78,9 @@ $('#chatForm').addEventListener('submit',async event=>{
 });
 $('#messageInput').addEventListener('input',event=>{event.target.style.height='auto';event.target.style.height=`${Math.min(event.target.scrollHeight,120)}px`});
 document.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>{$('#messageInput').value=button.dataset.question;$('#chatForm').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}));
-$('#themeToggle').addEventListener('click',()=>{const button=$('#themeToggle'),next=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=next?'dark':'';button.setAttribute('aria-pressed',String(next));localStorage.setItem('westernTheme',next?'dark':'light')});
+$('#themeToggle').addEventListener('click',()=>{const button=$('#themeToggle'),next=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=next?'dark':'';button.setAttribute('aria-pressed',String(next));button.setAttribute('aria-label',next?'Switch to light theme':'Switch to dark theme');localStorage.setItem('westernTheme',next?'dark':'light')});
 const savedTheme=localStorage.getItem('westernTheme');if(savedTheme==='dark'){document.documentElement.dataset.theme='dark';$('#themeToggle').setAttribute('aria-pressed','true')}
 $('#chartViewButton').addEventListener('click',()=>{$('#chartDialog').showModal()});
 $('#closeChart').addEventListener('click',()=>{$('#chartDialog').close()});
+
+$('#openBirthForm').addEventListener('click',()=>{$('#consultation').classList.remove('history-open');$('#birthDetailsDialog').showModal()});$('#chatChartButton').addEventListener('click',()=>$('#birthDetailsDialog').showModal());$('#closeBirthDetails').addEventListener('click',()=>$('#birthDetailsDialog').close());$('#historyToggle').addEventListener('click',()=>{const open=$('#consultation').classList.toggle('history-open');$('#historyToggle').setAttribute('aria-expanded',String(open))});
