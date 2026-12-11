@@ -26,7 +26,7 @@ function readJson(req){
 }
 function staticFile(url){
   const pathname=url.pathname==='/'?'index.html':url.pathname.replace(/^\/+/,'');
-  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js']);
+  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js','mode-bridge.js']);
   return allowed.has(pathname)?path.join(root,pathname):null;
 }
 const accountsReady=createAccounts({readJson,json}).catch(error=>{console.error('Accounts unavailable:',error.message);return null});

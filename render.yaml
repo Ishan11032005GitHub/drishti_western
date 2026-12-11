@@ -11,17 +11,11 @@ services:
         value: "24"
       - key: GEMINI_API_KEY
         sync: false
+      # Shared with the Vedic service (Drishti): set these three to the SAME values as on the
+      # `drishti` service so accounts, sign-in tokens and chats are common to both modes.
       - key: DATABASE_URL
-        fromDatabase:
-          name: drishti-western-postgres
-          property: connectionString
+        sync: false
       - key: AUTH_TOKEN_SECRET
-        generateValue: true
+        sync: false
       - key: FIELD_ENCRYPTION_KEY
-        generateValue: true
-
-databases:
-  - name: drishti-western-postgres
-    plan: free
-    databaseName: drishti_western
-    user: drishti_western
+        sync: false

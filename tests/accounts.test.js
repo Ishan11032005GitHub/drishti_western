@@ -37,5 +37,12 @@ test('Western UI exposes chat sessions and account sign-in like Vedic',()=>{
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),app=fs.readFileSync(path.join(root,'app.js'),'utf8');
   for(const id of ['sessionList','newSession','accountButton','accountDialog','accountForm','registerAccount','logoutAccount'])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(app,/function switchSession/);assert.match(app,/\/api\/auth\//);assert.match(app,/\/api\/consultations/);
-  assert.ok(fs.existsSync(path.join(root,'migrations','002_session_snapshot.sql')));
+  assert.ok(fs.existsSync(path.join(root,'migrations','002_philosophy.sql')));assert.match(fs.readFileSync(path.join(root,'migrations','002_philosophy.sql'),'utf8'),/philosophy IN \('vedic','western'\)/)
+});
+
+test('Western chat list is unified with Vedic through the shared database',()=>{
+  const app=fs.readFileSync(path.join(root,'app.js'),'utf8'),acc=fs.readFileSync(path.join(root,'src','platform','accounts.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.match(html,/mode-bridge\.js/);assert.doesNotMatch(acc,/western_/);assert.match(acc,/philosophy/);assert.match(acc,/schema_migrations/);
+  assert.match(app,/DrishtiBridge\.adopt\('westernToken'/);assert.match(app,/otherSessions/);assert.match(app,/item\.philosophy==='vedic'/);assert.match(app,/pendingOpen/);
+  assert.ok(fs.existsSync(path.join(root,'migrations','001_production_platform.sql')));
 });
