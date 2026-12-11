@@ -106,7 +106,7 @@ async function createChart(birth){
   session.chart=chart;session.payload=birthPayload;session.history=[];history=[];
   session.title=`${birth.name||'Natal chart'} · ${chart.ascendant.sign} Asc`;session.titleLocked=true;
   renderFacts();drawChart();
-  addMessage(`Calculated your tropical natal chart for ${birth.dob}, ${birth.time}, ${birthPayload.place}: ${chart.ascendant.sign} Ascendant, ${chart.placements.Sun.sign} Sun and ${chart.placements.Moon.sign} Moon. Ask me what any part means for you.`);
+  addMessage(`Your natal chart is ready${birth.name?`, ${birth.name.split(' ')[0]}`:''}. The big three: ${chart.placements.Sun.sign} Sun (your core self), ${chart.placements.Moon.sign} Moon (your emotional side) and ${chart.ascendant.sign} rising (how people first meet you). Ask me about any of it — love, work, or what's on your mind — and I'll read it through your chart.`);
 }
 async function handleBirthChat(text,parsed){
   if(wantsChart(text)&&!parsed.dob&&!parsed.time&&!parsed.place&&!awaitingBirth&&session.chart){addMessage(`Your natal chart is already calculated: ${session.chart.ascendant.sign} Ascendant, ${session.chart.placements.Sun.sign} Sun and ${session.chart.placements.Moon.sign} Moon. To chart someone else, send their date, time and place of birth.`);return}
