@@ -25,6 +25,17 @@ function switchSession(id){const next=sessions.find(item=>item.id===id);if(!next
 function newSession(){const existing=sessions.find(item=>!item.messages.length&&!item.chart);if(existing){switchSession(existing.id);return}session=blankSession();sessions.unshift(session);persist();applySessionState();closeHistory();$('#messageInput').focus()}
 function deleteSession(id){const foreign=otherSessions.find(item=>item.id===id);if(foreign){if(!confirm(`Delete "${foreign.title}"?`))return;otherSessions=otherSessions.filter(item=>item.id!==id);api('DELETE',`/api/consultations/${id}`).catch(()=>{});renderSessionList();return}const target=sessions.find(item=>item.id===id);if(!target||!confirm(`Delete "${target.title}"?`))return;sessions=sessions.filter(item=>item.id!==id);if(accountToken)api('DELETE',`/api/consultations/${id}`).catch(()=>{});if(!sessions.length)sessions=[blankSession()];if(session.id===id)session=sessions[0];persist();applySessionState()}
 function closeHistory(){$('#consultation').classList.remove('history-open');$('#historyToggle').setAttribute('aria-expanded','false')}
+function describeChart(chart,birth){
+  const P=chart.placements||{},first=birth.name?birth.name.split(' ')[0]:'',lines=[`Your natal chart is ready${first?`, ${first}`:''}. Here's the quick picture:`,''];
+  const at=(n,label)=>P[n]?`- **${label||n}:** ${P[n].sign}${Number.isInteger(P[n].house)?`, house ${P[n].house}`:''}${P[n].retrograde?' (retrograde)':''}${P[n].dignity&&!['peregrine','neutral','node'].includes(P[n].dignity)?` — ${P[n].dignity}`:''}`:null;
+  lines.push(`- **Rising sign:** ${chart.ascendant.sign}`);if(chart.midheaven?.sign)lines.push(`- **Midheaven (career direction):** ${chart.midheaven.sign}`);
+  ['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn'].forEach(n=>{const l=at(n);if(l)lines.push(l)});
+  const el={Fire:0,Earth:0,Air:0,Water:0},map={Aries:'Fire',Leo:'Fire',Sagittarius:'Fire',Taurus:'Earth',Virgo:'Earth',Capricorn:'Earth',Gemini:'Air',Libra:'Air',Aquarius:'Air',Cancer:'Water',Scorpio:'Water',Pisces:'Water'};
+  ['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn'].forEach(n=>{const e=map[P[n]?.sign];if(e)el[e]+=1});const top=Object.entries(el).sort((x,y)=>y[1]-x[1])[0];if(top&&top[1]>1)lines.push(`- **Dominant element:** ${top[0]} (${top[1]} of 7 planets)`);
+  if(chart.aspects?.length)lines.push(`- **Strongest aspects:** ${chart.aspects.slice(0,3).map(x=>`${x.from} ${x.name.toLowerCase()} ${x.to}`).join('; ')}`);
+  lines.push('','Ask me anything: who you are, love, work, money, or what the sky is doing for you right now. You can also tap the mic for a voice consultation.');
+  return lines.join('\n');
+}
 function messageRow(text,role){const row=document.createElement('div');row.className=`message ${role==='user'?'user':'guide'}`;if(role!=='user'){const avatar=document.createElement('div');avatar.className='avatar-small';avatar.textContent='W';row.appendChild(avatar)}const bubble=document.createElement('div');bubble.className='bubble';if(role!=='user'&&window.DrishtiFormat&&DrishtiFormat.isRich(text))bubble.appendChild(DrishtiFormat.render(text));else bubble.textContent=text;row.appendChild(bubble);return row}
 function addMessage(text,role='guide'){
   if(!session.messages.length)$('#messages').innerHTML='';
@@ -109,7 +120,7 @@ async function createChart(birth){
   session.chart=chart;session.payload=birthPayload;session.history=[];history=[];
   session.title=`${birth.name||'Natal chart'} · ${chart.ascendant.sign} Asc`;session.titleLocked=true;
   renderFacts();drawChart();
-  addMessage(`Your natal chart is ready${birth.name?`, ${birth.name.split(' ')[0]}`:''}. The big three: ${chart.placements.Sun.sign} Sun (your core self), ${chart.placements.Moon.sign} Moon (your emotional side) and ${chart.ascendant.sign} rising (how people first meet you). Ask me about any of it — love, work, or what's on your mind — and I'll read it through your chart.`);
+  addMessage(describeChart(chart,birth));
   if(resolved.approximate)addMessage(`I couldn’t find “${resolved.asked||birth.place}” on the map, so I’m using ${resolved.place} as the closest reference. Planet positions will be accurate; the rising sign can shift slightly for a very different location, so send coordinates (like “25.59, 85.13”) if you want it exact.`);
 }
 async function handleBirthChat(text,parsed){
@@ -139,7 +150,7 @@ async function askConsultation(text){
         }
       }catch{}
     }
-    const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12)});history.push({role:'user',text},{role:'assistant',text:response.answer});session.history=history.slice(-40);addMessage(response.answer);
+    const response=await request('/api/consultation',{message:text,chart,transits,timeline,history:history.slice(-12),channel:window.WesternVoice?.active()?'voice':'chat'});history.push({role:'user',text},{role:'assistant',text:response.answer});session.history=history.slice(-40);addMessage(response.answer);
   }catch(error){addMessage('I hit a snag reaching the reading service. Give it a moment and ask again — your chart is saved.')}finally{busy=false}
 }
 $('#chatForm').addEventListener('submit',async event=>{

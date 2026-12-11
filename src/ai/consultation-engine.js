@@ -68,7 +68,7 @@ async function askGemini(payload,issues){
         headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
         body:JSON.stringify({
           systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
-          contents:[{role:'user',parts:[{text:`Question: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
+          contents:[{role:'user',parts:[{text:`Channel: ${payload.channel==='voice'?'VOICE — reply in 2 to 5 short natural spoken sentences, no headings, bullets, tables or markdown, end with at most one question.':'chat'}\nQuestion: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
           generationConfig:{temperature:.45,responseMimeType:'application/json',responseSchema:{type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}}}
         }),
         signal:AbortSignal.timeout(Number(payload.aiTimeoutMs||30000))

@@ -301,3 +301,15 @@ html[data-theme="dark"] .bubble .msg-heading{color:#d6a8e2}
 .bubble .msg-table{border-collapse:collapse;font-size:.9em;min-width:100%}
 .bubble .msg-table th,.bubble .msg-table td{border:1px solid rgba(120,90,140,.28);padding:.35em .6em;text-align:left;vertical-align:top}
 .bubble .msg-table th{background:rgba(138,61,112,.1);font-weight:700}
+
+.composer .voice-button{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid #d7c9d6;background:#f7f1f7;color:#57345c;display:grid;place-items:center;cursor:pointer}
+.composer .voice-button.active{background:#75366f;color:#fff;border-color:#75366f}.composer .voice-button:disabled{opacity:.4;cursor:not-allowed}
+html[data-theme="dark"] .composer .voice-button{background:#392b3e;color:#f3e7f5;border-color:#6b5572}
+.voice-agent-overlay{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 40%,#3a1f4d,#140d1d 70%);color:#f4e9f8;text-align:center;padding:24px}
+.voice-agent-overlay[hidden]{display:none}.voice-exit{position:absolute;top:18px;right:18px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:9px 16px;cursor:pointer}
+.voice-stage{position:relative;width:min(52vw,260px);aspect-ratio:1;display:grid;place-items:center}.voice-orb{width:42%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#e9c46a,#a05c9a);color:transparent;box-shadow:0 0 50px rgba(233,196,106,.5)}
+.voice-ripple{position:absolute;inset:14%;border:1px solid rgba(233,196,106,.4);border-radius:50%;animation:vripple 2.6s ease-out infinite}.voice-ripple.two{animation-delay:1.3s}
+@keyframes vripple{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.voice-agent-overlay[data-state="speaking"] .voice-orb{animation:vpulse 1s ease-in-out infinite}.voice-agent-overlay[data-state="thinking"] .voice-ripple{animation-duration:1.2s}
+@keyframes vpulse{50%{transform:scale(1.12)}}.voice-transcript{max-width:560px;min-height:3em;color:#d9c7e0;font-size:1.05rem}
+@media(prefers-reduced-motion:reduce){.voice-ripple,.voice-orb{animation:none!important}}
