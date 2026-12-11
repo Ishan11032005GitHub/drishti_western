@@ -168,4 +168,4 @@ async function calculateTransit(raw,options={}){
     houses:Array.from({length:12},(_,i)=>({house:i+1,longitude:+norm(cusps[i+1]).toFixed(6),sign:signData(cusps[i+1]).sign}))
   };
 }
-module.exports={calculateNatal,calculateTransit,resolvePlace,validateBirth,signData,zodiacAspect,dignityFor,houseFor};
+module.exports={calculateNatal,calculateTransit,resolvePlace,offsetForLocalTime,validateBirth,signData,zodiacAspect,dignityFor,houseFor};

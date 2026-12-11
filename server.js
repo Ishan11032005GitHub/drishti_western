@@ -6,6 +6,7 @@ const {calculateNatal,calculateTransit}=require('./src/astrology/chart-engine');
 const {findTransitTimeline}=require('./src/astrology/transit-timeline');
 const {createConsultation}=require('./src/ai/consultation-engine');
 const {createAccounts}=require('./src/platform/accounts');
+const {searchLocations,prepareBirth}=require('./src/platform/geocode');
 
 for(const envFile of ['.env.local','.env']){
   const file=path.resolve(__dirname,envFile);
@@ -25,7 +26,7 @@ function readJson(req){
 }
 function staticFile(url){
   const pathname=url.pathname==='/'?'index.html':url.pathname.replace(/^\/+/,'');
-  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg']);
+  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js']);
   return allowed.has(pathname)?path.join(root,pathname):null;
 }
 const accountsReady=createAccounts({readJson,json}).catch(error=>{console.error('Accounts unavailable:',error.message);return null});
@@ -35,9 +36,10 @@ async function handle(req,res,url){
       const accounts=await accountsReady;if(accounts&&await accounts(req,res,url))return;
       if(req.method==='GET'&&url.pathname==='\/api\/health')return json(res,200,{ok:true,status:'healthy',calculation:'tropical-western',features:{natal:true,aspects:true,transits:true,semantic:Boolean(process.env.GEMINI_API_KEY),persistence:Boolean(process.env.DATABASE_URL)}});
       if(req.method==='GET'&&url.pathname==='\/api\/features')return json(res,200,{natal:true,aspects:true,transits:true,divisionalCharts:false,vedicRules:false,semantic:Boolean(process.env.GEMINI_API_KEY),productionAccounts:Boolean(process.env.DATABASE_URL)});
-      if(req.method==='POST'&&url.pathname==='\/api\/chart'){const raw=await readJson(req);return json(res,200,{ok:true,chart:await calculateNatal(raw,{rootDir:root})})}
+      if(req.method==='GET'&&url.pathname==='/api/locations'){const query=String(url.searchParams.get('q')||'').trim();if(query.length<2)return json(res,200,{ok:true,locations:[]});if(query.length>100)return json(res,422,{ok:false,error:'City search is too long.'});return json(res,200,{ok:true,locations:await searchLocations(query)})}
+      if(req.method==='POST'&&url.pathname==='\/api\/chart'){const raw=await prepareBirth(await readJson(req));const chart=await calculateNatal(raw,{rootDir:root});return json(res,200,{ok:true,chart,resolved:{place:raw.place,latitude:raw.latitude,longitude:raw.longitude,timezone:raw.timezone||null,utcOffset:raw.utcOffset??null}})}
       if(req.method==='POST'&&url.pathname==='\/api\/transits'){
-        const raw=await readJson(req),snapshot=await calculateTransit(raw,{rootDir:root});
+        const raw=await prepareBirth(await readJson(req)),snapshot=await calculateTransit(raw,{rootDir:root});
         let timeline=null;
         if(raw.startDate&&raw.endDate){
           timeline=await findTransitTimeline({startDate:raw.startDate,endDate:raw.endDate,utcOffset:Number(raw.utcOffset||0),place:raw.place,latitude:raw.latitude,longitude:raw.longitude,focusPlanets:raw.focusPlanets||[],natalPlacements:raw.natalPlacements||{},rootDir:root});

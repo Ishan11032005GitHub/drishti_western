@@ -35,7 +35,7 @@ test('passwords, tokens and encrypted snapshots behave',()=>{
 
 test('Western UI exposes chat sessions and account sign-in like Vedic',()=>{
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),app=fs.readFileSync(path.join(root,'app.js'),'utf8');
-  for(const id of ['sessionList','newSession','accountButton','accountDialog','accountForm','registerAccount','logoutAccount','sidebarChartButton'])assert.match(html,new RegExp(`id="${id}"`));
+  for(const id of ['sessionList','newSession','accountButton','accountDialog','accountForm','registerAccount','logoutAccount'])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(app,/function switchSession/);assert.match(app,/\/api\/auth\//);assert.match(app,/\/api\/consultations/);
   assert.ok(fs.existsSync(path.join(root,'migrations','002_session_snapshot.sql')));
 });
