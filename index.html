@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#20162c">
   <title>Jeevaniti Western Astrology AI</title>
   <link rel="stylesheet" href="styles.css?v=1.0.0">
+  <link rel="stylesheet" href="live-voice.css?v=1.0.0">
+  <link rel="stylesheet" href="enhancements.css?v=1.0.0">
 </head>
 <body>
   <main class="shell">
@@ -14,7 +16,7 @@
         <span class="brand-mark" aria-hidden="true">JW</span>
         <span><strong>JEEVANITI <b>WESTERN</b></strong><small>Tropical astrology · Insight, not prediction</small></span>
       </a>
-      <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false"><span>☾</span><span class="knob"></span><span>☀</span></button>
+      <div class="top-actions" style="display:flex;align-items:center;gap:8px"><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false"><span>☾</span><span class="knob"></span><span>☀</span></button></div>
     </header>
     <section class="consultation">
       <aside class="profile-panel">
@@ -33,6 +35,10 @@
           <button class="generate" type="submit">Generate natal chart</button>
           <div id="calculationStatus" class="status" aria-live="polite">Calculations run locally in the browser session.</div>
         </form>
+        <section class="session-manager" aria-label="Chat history">
+          <div class="session-heading"><strong>Chats</strong><button id="newChat" type="button">＋ New</button></div>
+          <div id="sessionList" class="session-list"></div>
+        </section>
         <section id="chartFacts" class="chart-facts" hidden>
           <h2>Chart essentials</h2>
           <div id="factCards"></div>
@@ -65,7 +71,13 @@
     <h2>Western natal wheel</h2>
     <p id="chartDialogNote">Tropical zodiac · Placidus houses</p>
     <div id="chartWheel" class="chart-wheel"></div>
+    <div id="transitBlock" class="transit-block" hidden><h3 id="transitTitle"></h3><p id="transitNote"></p><div id="transitWheel"></div></div>
   </dialog>
+  <script src="auth-config.js?v=1.0.0"></script>
+  <script src="auth.js?v=1.0.0"></script>
+  <script src="birth-parser.js?v=1.0.0"></script>
   <script src="app.js?v=1.0.0"></script>
+  <script src="live-voice.js?v=1.0.0"></script>
+  <script src="enhancements.js?v=1.0.0"></script>
 </body>
 </html>
