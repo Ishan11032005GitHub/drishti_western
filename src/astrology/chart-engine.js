@@ -132,6 +132,7 @@ async function calculateNatal(raw,options={}){
     conventions:{zodiac:'Tropical',houseSystem:'Placidus',nodes:'Mean Node',aspects:'Major Ptolemaic aspects'},
     ascendant:{...ascSign,house:1,sign:ascSign.sign,ruler:RULERS[ascSign.sign]},
     midheaven:{...midheavenSign,sign:midheavenSign.sign,ruler:RULERS[midheavenSign.sign]},
+    cusps:Array.from({length:12},(_,i)=>+norm(houses.cusps[i+1]).toFixed(4)),
     placements,aspects,
     PLANETS
   };
