@@ -313,3 +313,6 @@ html[data-theme="dark"] .composer .voice-button{background:#392b3e;color:#f3e7f5
 .voice-agent-overlay[data-state="speaking"] .voice-orb{animation:vpulse 1s ease-in-out infinite}.voice-agent-overlay[data-state="thinking"] .voice-ripple{animation-duration:1.2s}
 @keyframes vpulse{50%{transform:scale(1.12)}}.voice-transcript{max-width:560px;min-height:3em;color:#d9c7e0;font-size:1.05rem}
 @media(prefers-reduced-motion:reduce){.voice-ripple,.voice-orb{animation:none!important}}
+
+/* Prominent New chat */
+#newSession{background:linear-gradient(135deg,#4a235f,#8a3d70);color:#fff!important;border:0!important;border-radius:999px;padding:10px 18px;font-weight:700;min-height:42px;box-shadow:0 8px 20px rgba(74,35,95,.28);cursor:pointer}

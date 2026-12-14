@@ -26,7 +26,7 @@ function readJson(req){
 }
 function staticFile(url){
   const pathname=url.pathname==='/'?'index.html':url.pathname.replace(/^\/+/,'');
-  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js','mode-bridge.js','chat-format.js','voice-agent.js']);
+  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js','mode-bridge.js','chat-format.js','voice-agent.js','live-voice.js','live-voice.css','live-init.js']);
   return allowed.has(pathname)?path.join(root,pathname):null;
 }
 const accountsReady=createAccounts({readJson,json}).catch(error=>{console.error('Accounts unavailable:',error.message);return null});
@@ -34,6 +34,7 @@ async function handle(req,res,url){
   if(req.url.startsWith('/api/')){
     try{
       const accounts=await accountsReady;if(accounts&&await accounts(req,res,url))return;
+      if(req.method==='POST'&&url.pathname==='/api/realtime/token'){const r=await require('./src/live-token').mintLiveToken(process.env.GEMINI_API_KEY,req.socket.remoteAddress);return json(res,r.status,r.body)}
       if(req.method==='GET'&&url.pathname==='\/api\/health')return json(res,200,{ok:true,status:'healthy',calculation:'tropical-western',features:{natal:true,aspects:true,transits:true,semantic:Boolean(process.env.GEMINI_API_KEY),persistence:Boolean(process.env.DATABASE_URL)},database:accounts?await accounts.health():{enabled:false,database:'not configured'}});
       if(req.method==='GET'&&url.pathname==='\/api\/features')return json(res,200,{natal:true,aspects:true,transits:true,divisionalCharts:false,vedicRules:false,semantic:Boolean(process.env.GEMINI_API_KEY),productionAccounts:Boolean(process.env.DATABASE_URL)});
       if(req.method==='GET'&&url.pathname==='/api/locations'){const query=String(url.searchParams.get('q')||'').trim();if(query.length<2)return json(res,200,{ok:true,locations:[]});if(query.length>100)return json(res,422,{ok:false,error:'City search is too long.'});return json(res,200,{ok:true,locations:await searchLocations(query)})}
