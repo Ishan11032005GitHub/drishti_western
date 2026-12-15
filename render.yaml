@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: drishti-western
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm test
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: GEMINI_API_KEY
+        sync: false
+      # Shared with the Vedic service (Drishti): set these three to the SAME values as on the
+      # `drishti` service so accounts, sign-in tokens and chats are common to both modes.
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_TOKEN_SECRET
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
