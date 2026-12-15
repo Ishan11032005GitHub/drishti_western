@@ -8,19 +8,18 @@
   <title>Jeevaniti Western Astrology AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=1.7.0">
   <link rel="stylesheet" href="live-voice.css?v=1.0.0">
+  <link rel="stylesheet" href="jeevaniti-theme.css?v=1.0.0">
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="Jeevaniti Western Astrology home">
-        <span class="brand-mark" aria-hidden="true">JW</span>
-        <span><strong>JEEVANITI <b>WESTERN</b></strong><small>Tropical astrology · Insight, not prediction</small></span>
-      </a>
-      <div class="top-actions"><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="theme-icon theme-moon" aria-hidden="true">☾</span><span class="theme-knob" aria-hidden="true"></span><span class="theme-icon theme-sun" aria-hidden="true">☀</span></button></div>
+      <a class="brand jv-logo" href="https://jeevaniti.onrender.com" aria-label="Jeevaniti Western Astrology home" target="_blank" rel="noopener">|·जीवननीति·|</a>
+      <div class="jv-title" aria-label="Drishti Western"><span>Drishti Western</span><span class="jv-beta">beta</span></div>
+      <div class="top-actions"><a class="jv-ghost" href="https://jeevaniti.onrender.com/astrologers" target="_blank" rel="noopener" aria-label="Talk to an astrologer"><span class="long">Talk to an astrologer</span><span class="short">Astrologer</span></a><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="theme-icon theme-moon" aria-hidden="true">☾</span><span class="theme-knob" aria-hidden="true"></span><span class="theme-icon theme-sun" aria-hidden="true">☀</span></button></div>
     </header>
     <section class="consultation" id="consultation">
       <aside class="profile-panel">
@@ -47,18 +46,26 @@
           <div><h2>Western guide</h2><p><i></i> Chart-grounded consultation</p></div>
           <div class="chat-head-actions"><button id="chartViewButton" class="chat-kundli-button" type="button" disabled>View chart</button></div>
         </div>
-        <div id="messages" class="messages" aria-live="polite">
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Conversation with Drishti">
           <div class="message guide"><div class="avatar-small">W</div><div class="bubble"><strong>Welcome to your Western chart guide.</strong><br><br><strong>To start, send:</strong><ul><li>Name</li><li>Date of birth</li><li>Exact time of birth</li><li>Place of birth (city, state)</li></ul>For example: “Asha Verma, 12 April 1992, 8:30 AM, Raipur”. Or just ask a general Western astrology question.</div></div>
         </div>
-        <div id="quickPrompts" class="quick-prompts">
-          <button type="button" data-question="What are my strongest natal themes?">Strongest themes</button>
-          <button type="button" data-question="Explain my Ascendant and Sun.">Identity</button>
-          <button type="button" data-question="What relationships patterns stand out?">Relationships</button>
-        </div>
+        <section class="jv-empty" id="emptyState" aria-label="Start a conversation">
+          <p class="jv-eyebrow">Western astrology · AI guide</p>
+          <h1>What’s on your mind?</h1>
+          <p class="jv-sub">Send your name, birth date, exact time and place to see your natal chart — or ask anything about Western astrology.</p>
+          <div id="quickPrompts" class="quick-prompts">
+            <button type="button" data-question="What are my strongest natal themes?">Strongest themes</button>
+            <button type="button" data-question="Explain my Ascendant and Sun.">Identity</button>
+            <button type="button" data-question="What relationship patterns stand out in my chart?">Relationships</button>
+            <button type="button" data-question="What does my chart say about my career and vocation?">Career</button>
+            <button type="button" data-question="What do Venus and Mars say about love in my chart?">Love</button>
+            <button type="button" data-question="What are the current transits doing to my chart?">Transits now</button>
+          </div>
+        </section>
         <form id="chatForm" class="composer">
-          <textarea id="messageInput" rows="1" placeholder="Type your birth details or ask a question…" aria-label="Your message"></textarea>
+          <textarea id="messageInput" rows="1" placeholder="Birth details or a question…" aria-label="Your message"></textarea>
           <button type="button" class="voice-button" id="voiceAgentToggle" aria-label="Start voice consultation" title="Start voice consultation"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg></button>
-          <button type="submit" aria-label="Send message"><span aria-hidden="true">↑</span></button>
+          <button type="submit" aria-label="Send message"><span>Send</span></button>
         </form>
         <p class="disclaimer">Western astrology is reflective guidance, not a guarantee or substitute for qualified professional advice.</p>
       </section>
@@ -95,5 +102,6 @@
   <script src="voice-agent.js?v=1.0.0"></script>
   <script src="live-voice.js?v=1.0.0"></script>
   <script src="live-init.js?v=1.0.0"></script>
+  <script src="jeevaniti-ui.js?v=1.0.0"></script>
 </body>
 </html>

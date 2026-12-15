@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 
 test('Western UI uses a separate brand and chat-driven chart entry',()=>{
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  assert.match(html,/JEEVANITI <b>WESTERN/);
+  assert.match(html,/\|·जीवननीति·\|/);assert.match(html,/Drishti Western/);
   assert.doesNotMatch(html,/id="birthForm"|id="sidebarChartButton"/);
   assert.match(html,/birth-parser\.js/);
   assert.match(html,/class="mode-tab active"[^>]*>Western</);
