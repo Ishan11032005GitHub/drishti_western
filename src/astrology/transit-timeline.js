@@ -34,7 +34,7 @@ async function findTransitTimeline({startDate,endDate,utcOffset=0,place,latitude
           const probePos=position(p,probe);
           return Math.floor(probePos.longitude/30)!==previousSign;
         });
-        events.push({type:'sign-ingress',planet,from:ZODIAC[previousSign],to:ZODIAC[sign],at:new Date(at+utcOffset*3600000).toISOString(),direction:'direct'});
+        events.push({type:'sign-ingress',planet,from:ZODIAC[previousSign],to:ZODIAC[sign],at:new Date(at+utcOffset*3600000).toISOString(),direction:((sign-previousSign+12)%12===1)?'direct':'retrograde'});
         previousSign=sign;
       }
       if(previous.speed*current.speed<0){
