@@ -220,7 +220,6 @@
       '<div class="lv-stage" id="lvStage"><div class="lv-ring lv-r1"></div><div class="lv-ring lv-r2"></div><div class="lv-orb" id="lvOrb"></div></div>' +
       '<h2 class="lv-state" id="lvState">Connecting…</h2>' +
       '<p class="lv-sub" id="lvSub"></p>' +
-      '<div class="lv-log" id="lvLog" aria-live="polite"></div>' +
       '<p class="lv-err" id="lvErr" hidden></p>' +
       '<div class="lv-controls">' +
       '<button type="button" id="lvMute" aria-pressed="false"><span>🎙</span><small>Mute</small></button>' +
@@ -230,7 +229,7 @@
       '<button type="button" id="lvEnd" class="lv-end"><span>✆</span><small>End</small></button></div>' +
       '<p class="lv-hint">Bolte rahiye — beech me rokna ho to seedha bol dijiye. AI astrologer; sirf margdarshan, nischit bhavishyavani nahi.</p>';
     document.body.appendChild(el);
-    ui = { root: el, state: $("#lvState"), sub: $("#lvSub"), log: $("#lvLog"), err: $("#lvErr"), mute: $("#lvMute"), mode: $("#lvMode"), amb: $("#lvAmb") };
+    ui = { root: el, state: $("#lvState"), sub: $("#lvSub"), err: $("#lvErr"), mute: $("#lvMute"), mode: $("#lvMode"), amb: $("#lvAmb") };
     $("#lvClose").addEventListener("click", end);
     $("#lvEnd").addEventListener("click", end);
     $("#lvStop").addEventListener("click", interrupt);
@@ -248,32 +247,9 @@
   function showError(msg) { ui.err.hidden = !msg; ui.err.textContent = msg || ""; }
   function setSub(text) { ui.sub.textContent = text || ""; }
 
-  function logLine(role, text, partial, id) {
-    var row = id && ui.log.querySelector('[data-id="' + id + '"]');
-    if (!row) {
-      row = document.createElement("p"); row.className = "lv-line lv-" + role; if (id) row.dataset.id = id;
-      ui.log.appendChild(row);
-      while (ui.log.children.length > 30) ui.log.removeChild(ui.log.firstChild);
-    }
-    row.textContent = text; row.classList.toggle("partial", !!partial);
-    ui.log.scrollTop = ui.log.scrollHeight;
-  }
-  function appendT(role, delta) {
-    if (!delta) return;
-    if (role === "assistant" && S.ignore) return;
-    var b = S.buf[role];
-    if (!b) b = S.buf[role] = { id: role + Date.now(), text: "" };
-    b.text = joinText(b.text, delta);
-    logLine(role, b.text.trim(), true, b.id);
-  }
-  function finalT(role) {
-    var b = S.buf[role]; S.buf[role] = null;
-    if (!b || !b.text.trim()) return;
-    var text = b.text.trim();
-    logLine(role, text, false, b.id);
-    S.transcript.push({ role: role, text: text });
-    try { cfg.onTurn && cfg.onTurn(role, text); } catch (e) { console.warn(e); }
-  }
+  // Calls are not transcribed: nothing is shown on screen and nothing is stored. These stay as no-ops.
+  function appendT() {}
+  function finalT() {}
 
   /* ---------------- Playback and controls ---------------- */
   function stopPlayback() {
@@ -344,15 +320,13 @@
     var ctx = (cfg.getContext && cfg.getContext()) || "";
     var chat = (cfg.getChatHistory && cfg.getChatHistory()) || "";
     var name = (cfg.getUserName && cfg.getUserName()) || "";
-    var recent = S.transcript.slice(-14).map(function (t) { return (t.role === "user" ? "Caller: " : "Drishti: ") + t.text; }).join("\n");
     var text = persona() +
       "\n\nSYSTEM: " + (cfg.mode === "western" ? "Western (tropical) astrology: Sun, Moon, Rising, Placidus houses, aspects, outer planets." : "Vedic (sidereal, Lahiri) astrology: Lagna, rashi, nakshatra, whole-sign houses, Vimshottari dasha, gochar (transits).") +
       "\nCALLER'S LOCAL TIME: " + describeNow() + "." +
       (name ? "\nCALLER: " + name + ". Use their name naturally, not in every reply." : "\nCALLER: name unknown; ask it naturally early in the call.") +
       (requested ? "\nREPLY LANGUAGE: " + requested + ", as the caller requested. Keep to it until they ask otherwise." : appLang ? "\nLanguage selected in the app: " + appLang + ". Still follow the language they actually speak." : "") +
       (ctx ? "\n\nTHE CALLER'S DATA (your only source; do not invent beyond it):\n" + ctx : "\n\nNo chart is available yet. If they want a personal reading, ask for date, time and place of birth, one at a time, and tell them to fill them in the form for an exact chart.") +
-      (chat ? "\n\nEARLIER WRITTEN CHAT (background only; never read it out):\n" + chat : "") +
-      (recent ? "\n\nThe connection was just restored. Recent voice transcript:\n" + recent : "");
+      (chat ? "\n\nEARLIER WRITTEN CHAT (background only; never read it out):\n" + chat : "");
     var setup = {
       model: token.model,
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } },
@@ -360,7 +334,6 @@
       tools: TOOLS,
       realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_LOW", endOfSpeechSensitivity: "END_SENSITIVITY_LOW", prefixPaddingMs: 300, silenceDurationMs: 750 } },
       enableAffectiveDialog: true,
-      inputAudioTranscription: {}, outputAudioTranscription: {}
     };
     // Some models reject the optional fields; if setup failed with them once, leave them out.
     if (read(AFFECTIVE_KEY, "") === "1") { delete setup.enableAffectiveDialog; delete setup.realtimeInputConfig; }
@@ -423,6 +396,7 @@
         // silence, and only let the mic through once the caller is clearly speaking over it (loud, ~0.25 s sustained).
         var playing = S.sources.size > 0 || Date.now() - (S.playEndAt || 0) < 350;
         var cleaned = gate.process(e.inputBuffer.getChannelData(0), ctx.sampleRate, playing);
+        if (!playing && gate.speech && !S.muted) { S.lastActivity = Date.now(); S.nudges = 0; } // caller is talking
         var pcm = resample(cleaned);
         if (!pcm.length) return;
         if (playing && !S.bargeIn) {
@@ -476,6 +450,7 @@
             say(ws, "(Call connected. You are Drishti. " + (nm ? "Greet " + nm + " warmly by name" : "Greet the caller warmly, say you are Drishti, and ask their name") + ", matching the time of day. " + (hasChart ? "If something in their chart or current transits is notably active right now, mention it in half a sentence, then ask what is on their mind." : "Ask what is on their mind, and mention you'll need their birth details for a personal reading.") + " One or two short sentences.)");
             setState("thinking");
           }
+          else say(ws, "(The line dropped for a moment and is back. Don't greet again. Say one short line like 'Sorry, the line dropped. Where were we?')");
           S.restore = false;
           clearInterval(S.idleTimer);
           S.idleTimer = setInterval(function () {
@@ -499,16 +474,6 @@
           })();
         }
         var c = ev.serverContent; if (!c) return;
-        if (c.inputTranscription && c.inputTranscription.text) {
-          var t = c.inputTranscription.text;
-          if (/[\p{L}\p{N}]/u.test(t)) { S.lastActivity = Date.now(); S.nudges = 0; }
-          appendT("user", t);
-          var whole = (S.buf.user && S.buf.user.text) || t;
-          if (isStop(whole) && (S.sources.size || S.stateName === "speaking")) { interrupt(); }
-          if (TEXT_ON.test(whole) && !S.textOnly) setTextOnly(true); else if (VOICE_ON.test(whole) && S.textOnly) setTextOnly(false);
-          if (!S.sources.size) setState("thinking");
-        }
-        if (c.outputTranscription && c.outputTranscription.text) { finalT("user"); appendT("assistant", c.outputTranscription.text); if (!S.ignore) setState("speaking"); }
         if (!c.interrupted && c.modelTurn && c.modelTurn.parts) c.modelTurn.parts.forEach(function (p) {
           if (p.inlineData && p.inlineData.data) { if (!S.ignore) setState("speaking"); play(p.inlineData.data); }
         });
@@ -537,8 +502,8 @@
   function start() {
     if (!ui) buildUi();
     if (S && S.active) return;
-    S = { id: (S ? S.id : 0) + 1, active: true, buf: { user: null, assistant: null }, transcript: [], sources: new Set(), nextAt: 0, retries: 0, textOnly: false, muted: false, ignore: false, restore: false, nudges: 0 };
-    ui.log.innerHTML = ""; ui.root.hidden = false; document.documentElement.classList.add("lv-open");
+    S = { id: (S ? S.id : 0) + 1, active: true, buf: { user: null, assistant: null }, sources: new Set(), nextAt: 0, retries: 0, textOnly: false, muted: false, ignore: false, restore: false, nudges: 0 };
+    ui.root.hidden = false; document.documentElement.classList.add("lv-open");
     setTextOnly(false); ui.mute.setAttribute("aria-pressed", "false"); ui.mute.querySelector("small").textContent = "Mute";
     ui.amb.setAttribute("aria-pressed", String(read(AMBIENCE_KEY, "on") !== "off")); setSub("");
     try { cfg.onStart && cfg.onStart(); } catch (e) {}
@@ -551,7 +516,7 @@
     finalT("user"); finalT("assistant");
     S.active = false; S.id++; cleanup();
     ui.root.hidden = true; document.documentElement.classList.remove("lv-open");
-    try { cfg.onEnd && cfg.onEnd(S.transcript); } catch (e) {}
+    try { cfg.onEnd && cfg.onEnd(); } catch (e) {}
   }
 
   window.DrishtiLive = {

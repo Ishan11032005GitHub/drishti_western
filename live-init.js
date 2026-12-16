@@ -102,15 +102,7 @@
       getContext: context, getChatHistory: chatHistory, tools: tools,
       getUserName: function () { try { return String((birthPayload && birthPayload.name) || "").trim(); } catch (e) { return ""; } },
       getLanguage: function () { return ""; },
-      onTurn: function (role, text) {
-        try {
-          addMessage(text, role === "user" ? "user" : "guide");
-          // Keep voice turns in the text consultation's memory too (the app's global `history` array).
-          var item = { role: role === "user" ? "user" : "assistant", text: text };
-          if (Array.isArray(history)) history.push(item);
-          if (session && Array.isArray(session.history)) session.history.push(item);
-        } catch (e) {}
-      }
+      onTurn: function () { /* calls are not transcribed or stored */ }
     });
   }
 
