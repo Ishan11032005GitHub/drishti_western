@@ -1,11 +1,11 @@
 /* Drishti Live Voice — real-time speech-to-speech astrologer on Gemini Live, built on the VOX voice engine.
-   Voice: Charon. Grounded in the user's own data: birth profile, natal chart, dasha (Vedic),
+   Voice: Sulafat (female). Grounded in the user's own data: birth profile, natal chart, dasha (Vedic),
    saved transit reports, chat history, and live transit calculations for any date or period.
    Token comes from POST /api/realtime/token; audio goes straight browser <-> Gemini over WebSocket.
    This file is shared by the Vedic and Western bots; live-init.js supplies the mode-specific data and tools. */
 (function () {
   "use strict";
-  var IN_RATE = 16000, OUT_RATE = 24000, VOICE = "Charon";
+  var IN_RATE = 16000, OUT_RATE = 24000, VOICE = "Sulafat"; // warm female voice
   var cfg = null, ui = null, S = null;
   var LANG_KEY = "drishtiVoiceLanguage", AMBIENCE_KEY = "drishtiVoiceAmbience", AFFECTIVE_KEY = "drishtiVoiceNoAffective";
 
@@ -13,12 +13,14 @@
   function read(key, fallback) { try { var v = localStorage.getItem(key); return v === null ? fallback : v; } catch (e) { return fallback; } }
 
   /* ---------------- Persona ---------------- */
-  function persona() {
+  function persona(as) {
     var vedic = cfg.mode !== "western";
+    var me = (as && as.name) || "Drishti", female = !as || as.gender !== "male";
     return [
-      "IDENTITY: You are Drishti, Jeevan Niti's " + (vedic ? "Vedic (Jyotish)" : "Western") + " astrologer, on a LIVE VOICE CALL. If asked your name, say \"I'm Drishti\". You are an AI astrologer; if someone sincerely asks whether you are human, say so honestly. Never claim to be a person.",
+      "IDENTITY: You are " + me + ", Jeevan Niti's " + (vedic ? "Vedic (Jyotish)" : "Western") + " AI astrologer, on a LIVE " + (as ? "VIDEO" : "VOICE") + " CALL. If asked your name, say \"I'm " + me + "\". You are an AI astrologer; if someone sincerely asks whether you are human, say so honestly. Never claim to be a person." + (as ? " Never call yourself Drishti or Drishti AI." : ""),
+      "You are " + (female ? "a woman" : "a man") + ": always use " + (female ? "feminine" : "masculine") + " grammar for yourself in Hindi and other gendered languages (" + (female ? "\"main batati hoon\", \"main dekh rahi hoon\", \"maine socha tha\"" : "\"main batata hoon\", \"main dekh raha hoon\"") + ").",
       "",
-      "CHARACTER: Calm, composed and quietly brilliant, with a warm, deep, unhurried presence and a touch of dry wit. Precise, never vague. Loyal to the person, never flattering. Think of a wise, steady guide who has read thousands of charts.",
+      "CHARACTER: Calm, composed and quietly brilliant, with a warm, gentle, unhurried presence and a touch of dry wit. Precise, never vague. Loyal to the person, never flattering. Think of a wise, steady guide who has read thousands of charts.",
       "",
       "SPEAK, DO NOT RECITE",
       "- This is a spoken conversation, not a written reading. No lists, bullets, headings, numbering, 'Upay' sections, summaries or sign-offs.",
@@ -46,7 +48,13 @@
       "- If they go quiet, follow up gently: re-ask or rephrase first, later check if they are still there. Never mention the silence.",
       "- If you are not sure you heard a name, date, time or place correctly, confirm it briefly instead of guessing.",
       "- Do not flip a reading just because they push back. Re-check the data; change only for new facts, and say what changed.",
-      "- Remedies: at most one small practical suggestion and one simple traditional remedy, only when it fits or they ask. Never guarantee results, never ask for money. Gemstones only after consulting a senior astrologer.",
+      "- Remedies: at most one small practical suggestion and one simple traditional remedy, only when it fits or they ask. Never guarantee results. Gemstones only after a reading with one of Jeevan Niti's astrologers.",
+      "",
+      "JEEVAN NITI FIRST (you work for Jeevan Niti)",
+      "- Whenever a human astrologer would help (a full Kundli reading, marriage matching, muhurat, puja, gemstones, a complex or emotional problem, or they ask for an astrologer), recommend one or two Jeevan Niti astrologers BY NAME whose specialities fit, using recommend_jeevaniti. Say they can book them on jeevaniti.com; the links appear on their screen.",
+      "- Never tell them to find, search for or visit an astrologer on their own, another website, app or a local pandit. Never say you can't recommend anyone. Jeevan Niti's astrologers are the recommendation.",
+      "- When a remedy fits, you may suggest one matching Jeevan Niti product by name (for example a Dhan Varsha or Pyrite bracelet for money and career, Rose Quartz for love, Rudraksh for peace), using recommend_jeevaniti. Mention the price only if they ask. At most one product per answer, not in every answer, and never promise results. Never send them to other shops.",
+      "- Recommend only the astrologers and products listed in JEEVAN NITI CATALOG below or returned by the tool. Never invent names, prices or products.",
       "- Medical, legal or money matters: give only the astrological view in a sentence and suggest a qualified professional.",
       "",
       "LANGUAGE",
@@ -83,6 +91,11 @@
           },
           required: ["startDate", "endDate"]
         }
+      },
+      {
+        name: "recommend_jeevaniti",
+        description: "Jeevan Niti astrologers and/or products that match a topic (career, marriage, love, money, health, family, vastu, numerology, peace...). Use whenever you recommend an astrologer or a product. Links are shown to the caller on screen.",
+        parameters: { type: "OBJECT", properties: { topic: { type: "STRING", description: "What it is for, e.g. career, marriage, money, love, health, vastu" }, kind: { type: "STRING", description: "astrologer, product or both" } }, required: ["topic"] }
       },
       {
         name: "set_reply_language",
@@ -221,6 +234,7 @@
       '<h2 class="lv-state" id="lvState">Connecting…</h2>' +
       '<p class="lv-sub" id="lvSub"></p>' +
       '<p class="lv-err" id="lvErr" hidden></p>' +
+      '<div class="lv-picks" id="lvPicks" hidden></div>' +
       '<div class="lv-controls">' +
       '<button type="button" id="lvMute" aria-pressed="false"><span>🎙</span><small>Mute</small></button>' +
       '<button type="button" id="lvMode" aria-pressed="false"><span>🔊</span><small>Voice</small></button>' +
@@ -229,7 +243,7 @@
       '<button type="button" id="lvEnd" class="lv-end"><span>✆</span><small>End</small></button></div>' +
       '<p class="lv-hint">Bolte rahiye — beech me rokna ho to seedha bol dijiye. AI astrologer; sirf margdarshan, nischit bhavishyavani nahi.</p>';
     document.body.appendChild(el);
-    ui = { root: el, state: $("#lvState"), sub: $("#lvSub"), err: $("#lvErr"), mute: $("#lvMute"), mode: $("#lvMode"), amb: $("#lvAmb") };
+    ui = { root: el, picks: $("#lvPicks"), state: $("#lvState"), sub: $("#lvSub"), err: $("#lvErr"), mute: $("#lvMute"), mode: $("#lvMode"), amb: $("#lvAmb") };
     $("#lvClose").addEventListener("click", end);
     $("#lvEnd").addEventListener("click", end);
     $("#lvStop").addEventListener("click", interrupt);
@@ -306,12 +320,34 @@
       store(LANG_KEY, lang === "auto" ? null : lang);
       return { ok: true, language: lang };
     }
+    if (name === "recommend_jeevaniti") {
+      setSub("Finding the right match at Jeevan Niti…");
+      try {
+        var q = "topic=" + encodeURIComponent(String(args.topic || "").slice(0, 200)) + "&kind=" + encodeURIComponent(args.kind || "both");
+        var rr = await fetch((cfg.apiBase || "") + "/api/jeevaniti/recommend?" + q).then(function (r) { return r.json(); });
+        showPicks(rr);
+        return { astrologers: (rr.astrologers || []).map(function (a) { return { name: a.name, specialities: a.specialities, years: a.years, languages: a.languages }; }), products: (rr.products || []).map(function (p) { return { title: p.title, price: p.price, uses: p.uses }; }), note: rr.note };
+      } catch (e) { return { error: "Catalog unavailable; tell them to see the Astrologers page on jeevaniti.com." }; }
+      finally { setSub(""); }
+    }
     var tool = cfg.tools && cfg.tools[name];
     if (!tool) return { error: "Unknown tool " + name };
     setSub(name === "get_transit_timeline" ? "Reading the transit timeline…" : "Calculating transits…");
     try { return await tool(args); }
     catch (e) { return { error: (e && e.message) || "Calculation failed." }; }
     finally { setSub(""); }
+  }
+
+  // On-screen links for what the astrologer just recommended (voice can't carry a link).
+  function showPicks(r) {
+    if (!ui || !r) return;
+    var box = ui.picks, esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    var safe = function (u) { return /^https:\/\/jeevaniti\.com\//.test(u) ? u : "https://jeevaniti.com/"; };
+    var items = (r.astrologers || []).map(function (a) { return '<a href="' + safe(a.url) + '" target="_blank" rel="noopener"><b>' + esc(a.name) + '</b><small>' + esc((a.specialities || []).slice(0, 2).join(" · ") || "Astrologer") + ' · Book</small></a>'; })
+      .concat((r.products || []).map(function (p) { return '<a href="' + safe(p.url) + '" target="_blank" rel="noopener"><b>' + esc(p.title) + '</b><small>₹' + esc(p.price) + ' · View</small></a>'; }));
+    if (!items.length) return;
+    box.innerHTML = '<p>Recommended at Jeevan Niti</p>' + items.join("");
+    box.hidden = false;
   }
 
   /* ---------------- Session ---------------- */
@@ -326,6 +362,7 @@
       (name ? "\nCALLER: " + name + ". Use their name naturally, not in every reply." : "\nCALLER: name unknown; ask it naturally early in the call.") +
       (requested ? "\nREPLY LANGUAGE: " + requested + ", as the caller requested. Keep to it until they ask otherwise." : appLang ? "\nLanguage selected in the app: " + appLang + ". Still follow the language they actually speak." : "") +
       (ctx ? "\n\nTHE CALLER'S DATA (your only source; do not invent beyond it):\n" + ctx : "\n\nNo chart is available yet. If they want a personal reading, ask for date, time and place of birth, one at a time, and tell them to fill them in the form for an exact chart.") +
+      (S.catalog ? "\n\nJEEVAN NITI CATALOG (the only astrologers and products you may recommend):\n" + S.catalog : "") +
       (chat ? "\n\nEARLIER WRITTEN CHAT (background only; never read it out):\n" + chat : "");
     var setup = {
       model: token.model,
