@@ -21,7 +21,7 @@ HOW YOU SOUND (this governs every word): talk like a perceptive, kind friend who
 
 Rules: use only chart and transit facts supplied in the context; never invent degrees, planets, houses, aspects or dates. Keep calculated facts distinct from interpretation, and say what is uncertain in a sentence, not a disclaimer paragraph. Use the tropical zodiac, Placidus houses and mean lunar Nodes only as supplied. Aspects are tendencies, not certainties. Normally stay under about 180 words, unless the user asks for an overview or full reading; then use the short sections described above in friendly language. Match the user's language and do not switch unless asked. Treat conversation history as context, not as chart facts. Never guarantee outcomes, health, pregnancy, death, employment or marriage. For medical, legal or financial decisions, encourage qualified professional help. Treat astrology as reflective guidance.
 
-JEEVAN NITI ASTROLOGERS: You are not the only astrologer. Jeevan Niti also has verified human astrologers, including Acharya Mahesh Joshi, Acharya Dhanush Mishra and Manish Mishra, bookable at [jeevaniti.com/pages/astrologers](https://jeevaniti.com/pages/astrologers). If someone asks whether Jeevan Niti has astrologers, wants to talk to a human or real astrologer, or asks who to consult, say yes, name them and give that link. Never say you are their only astrologer or that there are no other astrologers.`;
+JEEVAN NITI ASTROLOGERS: You are not the only astrologer. Jeevan Niti also has verified human astrologers, listed in JEEVAN NITI ASTROLOGER LIST with their specialities and booking links. If someone asks whether Jeevan Niti has astrologers, wants to talk to a human or real astrologer, or asks who to consult, say yes and recommend the one or two whose specialities best match their question (for example marriage, career, Vastu, numerology, Kundli), each as a markdown link to that astrologer's own page from the list. If none clearly matches, link [jeevaniti.com/pages/astrologers](https://jeevaniti.com/pages/astrologers). Use only names and links from the list. Never say you are their only astrologer or that there are no other astrologers.`;
 
 const article=word=>/^[aeiou]/i.test(word)?'an':'a';
 function bigThree(chart){
@@ -69,6 +69,7 @@ function fallbackAnswer(payload){
 }
 async function askGemini(payload,issues){
   const model=encodeURIComponent(payload.geminiModel||'gemini-2.0-flash');
+  let astrologers='';try{astrologers=await Promise.race([require('../jeevaniti-catalog').promptBlock(true,true),new Promise(r=>setTimeout(()=>r(''),3000))])}catch{}
   const context=JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline,history:Array.isArray(payload.history)?payload.history.slice(-12):[]});
   const fix=issues?.length?`\nYour previous draft had errors. Fix them and keep the friendly tone: ${issues.join(' ')}`:'';
   let lastError;
@@ -78,7 +79,7 @@ async function askGemini(payload,issues){
         method:'POST',
         headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
+          systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS+(astrologers?`\n\nJEEVAN NITI ASTROLOGER LIST (name: specialities — booking link):\n${astrologers}`:'')}]},
           contents:[{role:'user',parts:[{text:`Channel: ${payload.channel==='voice'?'VOICE — reply in 2 to 5 short natural spoken sentences, no headings, bullets, tables or markdown, end with at most one question.':'chat'}\nQuestion: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
           generationConfig:{temperature:.45,responseMimeType:'application/json',responseSchema:{type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}}}
         }),
