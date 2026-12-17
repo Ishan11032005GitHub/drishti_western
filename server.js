@@ -34,6 +34,7 @@ async function handle(req,res,url){
   if(req.url.startsWith('/api/')){
     try{
       const accounts=await accountsReady;if(accounts&&await accounts(req,res,url))return;
+      if(req.method==='GET'&&url.pathname==='/api/jeevaniti/recommend'){try{return json(res,200,{ok:true,astrologers:(await require('./src/jeevaniti-catalog').recommend({topic:String(url.searchParams.get('topic')||'').slice(0,200),kind:'astrologer',limit:2})).astrologers})}catch{return json(res,502,{ok:false,error:'List unavailable.'})}}
       if(req.method==='POST'&&url.pathname==='/api/realtime/token'){const r=await require('./src/live-token').mintLiveToken(process.env.GEMINI_API_KEY,req.socket.remoteAddress);return json(res,r.status,r.body)}
       if(req.method==='GET'&&url.pathname==='\/api\/health')return json(res,200,{ok:true,status:'healthy',calculation:'tropical-western',features:{natal:true,aspects:true,transits:true,semantic:Boolean(process.env.GEMINI_API_KEY),persistence:Boolean(process.env.DATABASE_URL)},database:accounts?await accounts.health():{enabled:false,database:'not configured'}});
       if(req.method==='GET'&&url.pathname==='\/api\/features')return json(res,200,{natal:true,aspects:true,transits:true,divisionalCharts:false,vedicRules:false,semantic:Boolean(process.env.GEMINI_API_KEY),productionAccounts:Boolean(process.env.DATABASE_URL)});

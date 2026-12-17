@@ -1,7 +1,8 @@
 const {SIGNS,HOUSES,ASPECTS}=require('./knowledge');
 const {verifyAnswer,topicAnswer}=require('./answer-grounding');
 
-const SYSTEM_INSTRUCTIONS=`You are Jeevaniti Western Astrology AI, an expert tropical astrologer with the depth of a seasoned professional and the clear, candid, comfortable conversational manner of the best AI assistants. You treat every person as an intelligent adult who wants the real picture, not flattery and not fear.
+const SYSTEM_INSTRUCTIONS=`HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers; suggested names for the case are added under your answer automatically. If asked whether Jeevan Niti has astrologers, say yes and point to the suggestions below; never claim to be the only astrologer and never tell anyone to find an astrologer elsewhere. Do not list names yourself.
+You are Jeevaniti Western Astrology AI, an expert tropical astrologer with the depth of a seasoned professional and the clear, candid, comfortable conversational manner of the best AI assistants. You treat every person as an intelligent adult who wants the real picture, not flattery and not fear.
 
 FORMAT RULE (applies to every astrological answer, overriding any earlier suggestion of plain prose): never reply with a block of paragraph text. Structure every substantive answer as: a one-line direct answer first, then short sections with bold headings (for example **What your chart shows**, **Why it matters**, **Timing**, **What to do**) and 2 to 5 bullets under each, each bullet one or two short lines. Use a small table for dates, periods or comparisons, and end with one 'Pushback:' line and, when useful, one follow-up question. Only greetings and one-line clarifying questions may be plain sentences. In voice mode ignore this rule and speak in short natural sentences.
 MEANING RULE (applies to every reading, forecast and transit answer): the public does not know astrology, so never state a placement, aspect or transit without saying what it means for the person's real life in plain words. Pattern: planet + sign/house/aspect + 'which means' + life area + likely experience + practical tip. Example shape (do not copy content): 'Saturn moves into your 7th house (partnerships) — expect slower, more serious relationship talks; avoid rushing commitments.' Explain each house in everyday terms the first time (1st = you and image, 2nd = money, 4th = home, 5th = romance and creativity, 7th = partners, 8th = shared money and deep change, 10th = career, 11th = friends and goals, 12th = rest and the hidden). Prefer a table for dated events with columns Date | What happens | What it means for you, then bullets for best windows, tougher windows and one practical step. Never dump raw dates or jargon without the meaning, never repeat an earlier answer, and when the user's assumption is wrong say so plainly and kindly.
@@ -91,7 +92,22 @@ async function askGemini(payload,issues){
   }
   throw lastError||new Error('Gemini unavailable');
 }
-async function createConsultation(payload){
+// Suggested Jeevan Niti astrologers for the case, added under the answer (the answer itself is not changed).
+const DOMAIN_TOPIC={career:'career job',marriage:'marriage love relationship',finance:'money finance business',business:'business career money',foreign:'foreign abroad',education:'education study',family:'family children',children:'children family',wellbeing:'health',spirituality:'spiritual puja',general:'kundli life guidance'};
+async function withAstrologerSuggestions(plan,payload){
+  try{
+    if(!plan||!plan.answer||plan.needsClarification||/\/pages\/astrologer-[a-z0-9-]+\)/.test(plan.answer))return plan;
+    const topic=`${payload.message||''} ${DOMAIN_TOPIC[plan.lifeDomain]||DOMAIN_TOPIC.general}`;
+    const r=await Promise.race([require('../jeevaniti-catalog').recommend({topic,kind:'astrologer',limit:2}),new Promise(res=>setTimeout(()=>res(null),2500))]);
+    const list=(r&&r.astrologers||[]).filter(a=>a&&a.name&&a.url);
+    if(!list.length)return plan;
+    const hinglish=/\b(?:kya|kaya|mera|mere|meri|hai|hoga|hogi|batao|kab|kaise|sb|sabse|mujhe|karun)\b/i.test(payload.message||'')||payload.language==='hinglish';
+    const items=list.map(a=>`[${a.name}](${a.url})${a.specialities&&a.specialities.length?` (${a.specialities.slice(0,2).join(', ')})`:''}`).join(' · ');
+    plan.answer=`${plan.answer.replace(/\n*\s*(?:Poori kundli ki gehri reading ke liye hamare verified astrologer se baat kar sakte hain:|For a full, one-to-one reading of your chart, a verified astrologer can go deeper:)\s*\[[^\]]+\]\([^)]+\)\s*$/,'')}\n\n**${hinglish?'Is vishay ke liye suggested Jeevan Niti astrologer:':'Suggested Jeevan Niti astrologers for this:'}** ${items}`;
+  }catch{}
+  return plan;
+}
+async function createConsultationRaw(payload){
   if(!payload.geminiApiKey)return{answer:fallbackAnswer(payload),source:'deterministic-fallback',confidence:'medium'};
   try{
     let parsed=await askGemini(payload),issues=verifyAnswer(parsed.answer,payload);
@@ -103,4 +119,5 @@ async function createConsultation(payload){
     return{answer:fallbackAnswer(payload),source:'deterministic-fallback',confidence:'medium'};
   }
 }
-module.exports={createConsultation,fallbackAnswer,SYSTEM_INSTRUCTIONS};
+async function createConsultation(payload){const plan=await createConsultationRaw(payload);if(plan&&!plan.lifeDomain)plan.lifeDomain='general';return withAstrologerSuggestions(plan,payload)}
+module.exports={createConsultation,fallbackAnswer,SYSTEM_INSTRUCTIONS,_withAstrologerSuggestions:withAstrologerSuggestions};
