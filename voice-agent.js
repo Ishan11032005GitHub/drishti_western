@@ -10,7 +10,7 @@
   const setState=(state,text)=>{overlay.dataset.state=state;if(text!==undefined)status.textContent=text};
   window.WesternVoice={active:()=>on};
   function plain(text){return String(text||'').replace(/\*\*/g,'').replace(/^#+\s*/gm,'').replace(/^\s*[-•]\s+/gm,'').replace(/\|/g,' ').replace(/Pushback:/g,'One honest note:').replace(/\s+/g,' ').trim()}
-  function pickVoice(){const voices=speechSynthesis.getVoices(),lang=(navigator.language||'en-US').toLowerCase();return voices.find(v=>/natural|neural|google|enhanced/i.test(v.name)&&v.lang.toLowerCase().startsWith(lang.slice(0,2)))||voices.find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2)))||null}
+  function pickVoice(){const voices=speechSynthesis.getVoices(),lang=(navigator.language||'en-US').toLowerCase(),fem=/swara|neerja|heera|kalpana|lekha|aditi|raveena|aria|jenny|sonia|libby|emma|ava|samantha|zira|female|woman/i,same=v=>v.lang.toLowerCase().startsWith(lang.slice(0,2));return voices.find(v=>fem.test(v.name)&&/natural|neural|google|enhanced|online/i.test(v.name)&&same(v))||voices.find(v=>fem.test(v.name)&&same(v))||voices.find(v=>/natural|neural|google|enhanced/i.test(v.name)&&same(v))||voices.find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2)))||null}
   function speak(text){
     const clean=plain(text);if(!clean)return listen();
     speechSynthesis.cancel();speaking=true;setState('speaking','Speaking…');
