@@ -2,7 +2,7 @@
 // Mints single-use Gemini Live ephemeral tokens (same approach as the VOX voice agent).
 // The permanent API key never leaves the server.
 const MODEL = process.env.GEMINI_LIVE_MODEL || 'gemini-4-live';
-const VOICE = 'Sulafat'; // warm female voice (Drishti is a woman); locked into the token so it can't be changed client-side
+const VOICE = 'Sulafat'; // warm female voice; // same voice as VOX's Charon; locked into the token so it can't be changed client-side
 const hits = new Map();
 function limited(ip) {
   const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 60000);
