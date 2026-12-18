@@ -141,7 +141,7 @@ async function askConsultation(text){
   try{
     if(chart&&birthPayload&&(!transits||Date.now()-(transits.fetchedAt||0)>6*3600*1000)){
       try{
-        const now=new Date();const result=await request('/api/transits',{...birthPayload,date:now.toISOString().slice(0,10),time:now.toISOString().slice(11,16),utcOffset:0});
+        const now=new Date();const result=await request('/api/transits',{...birthPayload,astrologyMode:'western',date:now.toISOString().slice(0,10),time:now.toISOString().slice(11,16),utcOffset:0});
         transits=result.snapshot;timeline=result.timeline;transits.fetchedAt=Date.now();
         for(const p of Object.values(transits.placements)){
           const houses=chart.houses||[];const norm=x=>(x+360)%360;

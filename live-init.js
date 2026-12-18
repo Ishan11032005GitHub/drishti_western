@@ -83,16 +83,16 @@
       var utc = new Date(a.date + "T" + time + ":00"); // caller's local time -> UTC
       if (isNaN(utc.getTime())) throw new Error("Invalid date or time.");
       var iso = utc.toISOString();
-      var j = await post(Object.assign({}, b, { date: iso.slice(0, 10), time: iso.slice(11, 16), utcOffset: 0 }));
-      return { date: a.date, time: time, tropical: true, positions: transitLines(j.snapshot) };
+      var j = await post(Object.assign({}, b, { astrologyMode: "western", date: iso.slice(0, 10), time: iso.slice(11, 16), utcOffset: 0 }));
+      return { calculated: true, astrologyMode: "western", zodiac: "tropical", houseSystem: "Placidus", date: a.date, time: time, calculatedAtUtc: j.calculatedAtUtc, tropical: true, positions: transitLines(j.snapshot) };
     },
     get_transit_timeline: async function (a) {
       var b = needChart();
       if (!validDate(a.startDate) || !validDate(a.endDate)) throw new Error("Dates must be YYYY-MM-DD.");
       var planets = (Array.isArray(a.planets) ? a.planets : []).map(function (p) { p = String(p); return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); }).filter(function (p) { return ALL.indexOf(p) >= 0; });
-      var j = await post(Object.assign({}, b, { date: a.startDate, time: "12:00", utcOffset: 0, startDate: a.startDate, endDate: a.endDate, focusPlanets: planets.length ? planets : SLOW, natalPlacements: natal().placements }));
+      var j = await post(Object.assign({}, b, { astrologyMode: "western", date: a.startDate, time: "12:00", utcOffset: 0, startDate: a.startDate, endDate: a.endDate, focusPlanets: planets.length ? planets : SLOW, natalPlacements: natal().placements }));
       var events = (j.timeline && j.timeline.events) || [];
-      return { range: a.startDate + " to " + a.endDate, planets: planets.length ? planets : SLOW, eventCount: events.length, events: events.slice(0, 40).map(eventLine), tip: "For exact aspects to natal planets on a date, call get_transits for that date." };
+      return { calculated: true, astrologyMode: "western", zodiac: "tropical", houseSystem: "Placidus", range: a.startDate + " to " + a.endDate, planets: planets.length ? planets : SLOW, eventCount: events.length, events: events.slice(0, 40).map(eventLine), tip: "For exact aspects to natal planets on a date, call get_transits for that date." };
     }
   };
 

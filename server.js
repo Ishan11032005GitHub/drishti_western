@@ -41,12 +41,14 @@ async function handle(req,res,url){
       if(req.method==='GET'&&url.pathname==='/api/locations'){const query=String(url.searchParams.get('q')||'').trim();if(query.length<2)return json(res,200,{ok:true,locations:[]});if(query.length>100)return json(res,422,{ok:false,error:'City search is too long.'});return json(res,200,{ok:true,locations:await searchLocations(query)})}
       if(req.method==='POST'&&url.pathname==='\/api\/chart'){const body=await readJson(req),asked=String(body.place||'').split(',')[0].trim(),raw=await prepareBirth(body);const chart=await calculateNatal(raw,{rootDir:root});return json(res,200,{ok:true,chart,resolved:{place:raw.place,latitude:raw.latitude,longitude:raw.longitude,timezone:raw.timezone||null,utcOffset:raw.utcOffset??null,approximate:Boolean(raw.placeApproximate),asked:raw.placeApproximate?asked:undefined}})}
       if(req.method==='POST'&&url.pathname==='\/api\/transits'){
-        const raw=await prepareBirth(await readJson(req)),snapshot=await calculateTransit(raw,{rootDir:root});
+        const input=await readJson(req);
+        if(input.astrologyMode&&input.astrologyMode!=='western')throw Object.assign(new Error('This endpoint calculates Western tropical transits only; use the Vedic service for sidereal calculations.'),{statusCode:409});
+        const raw=await prepareBirth(input),snapshot=await calculateTransit(raw,{rootDir:root});
         let timeline=null;
         if(raw.startDate&&raw.endDate){
           timeline=await findTransitTimeline({startDate:raw.startDate,endDate:raw.endDate,utcOffset:Number(raw.utcOffset||0),place:raw.place,latitude:raw.latitude,longitude:raw.longitude,focusPlanets:raw.focusPlanets||[],natalPlacements:raw.natalPlacements||{},rootDir:root});
         }
-        return json(res,200,{ok:true,snapshot,timeline});
+        return json(res,200,{ok:true,astrologyMode:'western',zodiac:'tropical',houseSystem:'Placidus',calculatedAtUtc:new Date().toISOString(),snapshot,timeline});
       }
       if(req.method==='POST'&&url.pathname==='\/api\/consultation'){
         const raw=await readJson(req);
