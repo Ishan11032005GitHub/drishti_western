@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {fallbackAnswer}=require('../src/ai/consultation-engine');
+process.env.JEEVANITI_SITE='https://jeevaniti.invalid';
+const engine=require('../src/ai/consultation-engine'),{fallbackAnswer}=engine;
 
 test('fallback answer uses only supplied chart facts',()=>{
   const payload={message:'Explain my Sun',chart:{placements:{Sun:{sign:'Leo',house:5,degree:12,dignity:'domicile'}},aspects:[]}};
@@ -8,6 +9,11 @@ test('fallback answer uses only supplied chart facts',()=>{
   assert.match(answer,/Sun[^\n]*\n- \*\*Placement:\*\* Leo/);
   assert.match(answer,/house 5/);
   assert.match(answer,/domicile/);
+});
+
+test('human astrologer requests always receive a named recommendation',async()=>{
+  const plan=await engine._withAstrologerSuggestions({answer:'Yes, we have human astrologers.',lifeDomain:'general',needsClarification:true},{message:'Recommend a human astrologer'});
+  assert.match(plan.answer,/\*\*My human-astrologer recommendation:\*\* \[[^\]]+\]\(https:\/\/jeevaniti\.invalid\/pages\/astrologer-/);
 });
 
 test('fallback answer fails honestly without chart',()=>{
