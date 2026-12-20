@@ -75,15 +75,28 @@
     return j;
   }
 
+  // Reference payload for the general sky when there is no birth chart: positions are real, houses are not personal.
+  var SKY_BASE = { name: "Sky", dob: "2000-01-01", place: "New Delhi, India", latitude: 28.6139, longitude: 77.209, timeZone: "UTC" };
+  function skyLines(t) { return Object.keys((t && t.placements) || {}).map(function (n) { var p = t.placements[n]; return n + " " + p.sign + " " + deg(p) + (p.retrograde ? " retrograde" : ""); }); }
+  var sky = { text: "", at: 0 };
+  async function refreshSky() {
+    if (sky.text && Date.now() - sky.at < 20 * 60000) return sky.text;
+    var iso = new Date().toISOString();
+    var j = await post(Object.assign({}, SKY_BASE, { astrologyMode: "western", time: iso.slice(11, 16), date: iso.slice(0, 10), utcOffset: 0 }));
+    sky = { text: "Calculated " + iso.slice(0, 16).replace("T", " ") + " UTC (Swiss Ephemeris, tropical): " + skyLines(j.snapshot).join("; ") + ".", at: Date.now() };
+    return sky.text;
+  }
+
   var tools = {
     get_transits: async function (a) {
-      var b = needChart();
+      var b; try { b = needChart(); } catch (err) { b = null; }
       if (!validDate(a.date)) throw new Error("Date must be YYYY-MM-DD.");
       var time = /^\d{2}:\d{2}$/.test(a.time || "") ? a.time : "12:00";
       var utc = new Date(a.date + "T" + time + ":00"); // caller's local time -> UTC
       if (isNaN(utc.getTime())) throw new Error("Invalid date or time.");
       var iso = utc.toISOString();
-      var j = await post(Object.assign({}, b, { astrologyMode: "western", date: iso.slice(0, 10), time: iso.slice(11, 16), utcOffset: 0 }));
+      var j = await post(Object.assign({}, b || SKY_BASE, { astrologyMode: "western", date: iso.slice(0, 10), time: iso.slice(11, 16), utcOffset: 0 }));
+      if (!b) return { calculated: true, personal: false, astrologyMode: "western", zodiac: "tropical", date: a.date, time: time, positions: skyLines(j.snapshot), note: "General sky only: no birth chart yet. State these signs exactly; make no personal prediction until they give date, time and place of birth." };
       return { calculated: true, astrologyMode: "western", zodiac: "tropical", houseSystem: "Placidus", date: a.date, time: time, calculatedAtUtc: j.calculatedAtUtc, tropical: true, positions: transitLines(j.snapshot) };
     },
     get_transit_timeline: async function (a) {
@@ -99,7 +112,7 @@
   if (window.DrishtiLive) {
     window.DrishtiLive.init({
       mode: "western", apiBase: "", button: "#voiceAgentToggle",
-      getContext: context, getChatHistory: chatHistory, tools: tools,
+      getContext: context, getChatHistory: chatHistory, tools: tools, getSky: function () { return sky.text; }, refreshSky: refreshSky,
       getUserName: function () { try { return String((birthPayload && birthPayload.name) || "").trim(); } catch (e) { return ""; } },
       getLanguage: function () { return ""; },
       onTurn: function () { /* calls are not transcribed or stored */ }

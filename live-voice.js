@@ -36,7 +36,8 @@
       "",
       "GROUNDED IN THEIR DATA",
       "- Your sources are this person's own data given below (birth details, natal chart" + (vedic ? ", Vimshottari dasha" : "") + ", saved transit reports, earlier chat) plus the transit tools. Never invent placements, dates, degrees or periods.",
-      "- Current transits: use the saved current transit snapshot if present; otherwise call get_transits with today's date.",
+      "- Current transits: use only the CURRENT SKY block (calculated today) or get_transits. Never state where a planet is from memory; your memory of planet positions is out of date.",
+      "- PERSONAL, NOT GENERAL: never give sign-wide generic predictions. Base every prediction on this person's chart (the natal house a transit is in, the natal planets it aspects). Without a chart, describe the sky only in general terms, say a personal reading needs their date, time and place of birth, and ask for them one at a time.",
       "- Any other date (past or future): call get_transits for that date. For a period (\"what happened in 2020\", \"next year\", \"when will Saturn leave\"), call get_transit_timeline with the start and end dates." + (vedic ? " Timeline events include the dasha running at that time; use it." : ""),
       "- Act, don't announce: call the tool in the same turn, then answer. Never say \"let me check\" and stop.",
       "- Tie every answer to one real factor: " + (vedic ? "the running Mahadasha/Antardasha, a house lord, or a transit over a natal house (for example 'Shani abhi aapke dasve bhav se guzar rahe hain, isliye...')." : "a transit aspecting a natal planet, a house the transit falls in, or a natal aspect (for example 'Saturn is squaring your natal Sun right now, so...')."),
@@ -354,6 +355,7 @@
       "\nCALLER'S LOCAL TIME: " + describeNow() + "." +
       (name ? "\nCALLER: " + name + ". Use their name naturally, not in every reply." : "\nCALLER: name unknown; ask it naturally early in the call.") +
       (requested ? "\nREPLY LANGUAGE: " + requested + ", as the caller requested. Keep to it until they ask otherwise." : appLang ? "\nLanguage selected in the app: " + appLang + ". Still follow the language they actually speak." : "") +
+      (function () { var sky = (cfg.getSky && cfg.getSky()) || ""; return sky ? "\n\nCURRENT SKY (Swiss Ephemeris, calculated for today; your memory of planet positions is out of date, so for today use only these signs, exactly as given, and get_transits for any other date):\n" + sky : ""; })() +
       (ctx ? "\n\nTHE CALLER'S DATA (your only source; do not invent beyond it):\n" + ctx : "\n\nNo chart is available yet. If they want a personal reading, ask for date, time and place of birth, one at a time, and tell them to fill them in the form for an exact chart.") +
       (chat ? "\n\nEARLIER WRITTEN CHAT (background only; never read it out):\n" + chat : "");
     var setup = {
@@ -399,6 +401,7 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Microphone ke liye HTTPS aur supported browser chahiye.");
       S.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true, channelCount: 1 }, video: false });
       if (S.id !== attempt) return cleanup();
+      try { if (cfg.refreshSky) await Promise.race([cfg.refreshSky(), new Promise(function (r) { setTimeout(r, 6000); })]); } catch (e) {}
       var tokenRes = await fetch((cfg.apiBase || "") + "/api/realtime/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       var tok = await tokenRes.json().catch(function () { return {}; });
       if (S.id !== attempt) return cleanup();
