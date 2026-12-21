@@ -23,3 +23,9 @@ test('no booking cards under greetings',async()=>{
   const r=await eng._withAstrologerSuggestions({answer:'Hello! What is on your mind?',lifeDomain:'general'},{message:'Hi'});
   assert.equal(r.answer,'Hello! What is on your mind?');
 });
+test('claims about where a planet is now are checked against the current sky',()=>{
+  const {verifyAnswer}=require('../src/ai/answer-grounding');
+  const p={chart:{placements:{Mars:{sign:'Aries',house:8}},ascendant:{sign:'Leo'}},transits:{placements:{Mars:{sign:'Virgo',natalHouse:1}}}};
+  assert.equal(verifyAnswer('Right now, transiting Mars sits in your 8th house.',p).length,1);
+  assert.equal(verifyAnswer('Your natal Mars is in Aries in your 8th house.',p).length,0);
+});

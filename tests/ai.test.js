@@ -26,5 +26,5 @@ test('verifyAnswer flags contradictions and topic fallbacks are grounded',()=>{
   assert.ok(verifyAnswer('Your Sun is in Aries and Scorpio rising.',{chart}).length>=2);
   assert.equal(verifyAnswer('Your Sun in Pisces is gentle.',{chart}).length,0);
   const love=topicAnswer({chart,message:'what about my love life?'});
-  assert.match(love,/Venus/);assert.match(love,/Pushback/);
+  assert.match(love,/Venus/);assert.match(love,/Remember, this is a tendency/);
 });
