@@ -35,5 +35,14 @@ test('astrologers are suggested only after a real conversation, from everything 
   const early=await eng._withAstrologerSuggestions({answer:'Sorry to hear that.',lifeDomain:'general'},{message:'I lost my job',history:[],chart:null});
   assert.equal(early.answer,'Sorry to hear that.');
   const later=await eng._withAstrologerSuggestions({answer:'Keep steady.',lifeDomain:'general'},{message:'Any remedy?',history:talk,chart});
-  assert.match(later.answer,/Since we've talked about [^,]+, it could really help to speak one-on-one with a Jeevan Niti astrologer/);
+  assert.match(later.answer,/clear picture of [^.]+\. The natural next step is a one-on-one session with a Jeevan Niti astrologer/);assert.doesNotMatch(later.answer,/\b(?:cannot|can't|unable|limited)\b/i);
+});
+
+test('at the right moment the model writes the recommendation itself, with confidence; cards follow',async()=>{
+  const chart={ascendant:{sign:'Leo'},placements:{Sun:{sign:'Gemini',house:10}}};
+  const talk=[['I lost my job','Sorry.'],['New job when?','Soon.'],['Bank interview','Prepare.'],['Wife worried about money','Understandable.'],['Thanks','Welcome.']].flatMap(([u,a])=>[{role:'user',text:u},{role:'assistant',text:a}]);
+  const seen=fakeGemini(['Your 10th house Sun keeps you visible at work. For firm timing on the move, a one-on-one session with a Jeevan Niti astrologer can go deeper into your progressions and set the best dates.']);
+  const r=await eng.createConsultation({geminiApiKey:'k',message:'What should I focus on now?',chart,history:talk});
+  assert.match(JSON.stringify(seen[0].contents),/CONSULTATION MOMENT/);
+  assert.match(r.answer,/\*\*Jeevan Niti astrologers for this:\*\* \[/);
 });

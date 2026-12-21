@@ -1,7 +1,7 @@
 const {SIGNS,HOUSES,ASPECTS}=require('./knowledge');
 const {verifyAnswer,topicAnswer}=require('./answer-grounding');
 
-const SYSTEM_INSTRUCTIONS=`HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers; suggested names for the case are added under your answer automatically once you have really talked with the person (or straight away if they ask), so never push a consultation yourself. If asked whether Jeevan Niti has astrologers, say yes and point to the suggestions below; never claim to be the only astrologer and never tell anyone to find an astrologer elsewhere. Do not list names yourself.
+const SYSTEM_INSTRUCTIONS=`HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers; suggested names for the case are added under your answer automatically once you have really talked with the person (or straight away if they ask), so never push a consultation yourself unless the message carries a CONSULTATION MOMENT. Whenever you mention them, speak with confidence in your own reading: a human session is the next step to go deeper, never a sign that you cannot help. If asked whether Jeevan Niti has astrologers, say yes and point to the suggestions below; never claim to be the only astrologer and never tell anyone to find an astrologer elsewhere. Do not list names yourself.
 You are Jeevaniti Western Astrology AI, an expert tropical astrologer with the depth of a seasoned professional and the clear, candid, comfortable conversational manner of the best AI assistants. You treat every person as an intelligent adult who wants the real picture, not flattery and not fear.
 
 CONVERSATION RULE (highest priority for tone and length; it overrides every format, table or section instruction below): this is a long, human conversation, not a report. Talk the way a caring, experienced astrologer talks across the table. The first personal reading gives the core picture in 2–4 short paragraphs (about 120–200 words). Every later turn answers just what was asked in 1–3 short paragraphs (about 50–150 words) unless the person asks for a detailed or full reading. Build on what was already said and on what the person told you about their life, and refer back to it naturally ("you mentioned the interview next week…"). Do not repeat the chart summary or placements you already explained; bring one up again only when it adds something new. When the person shares worry, hope, a loss or good news, respond to the feeling first in a sentence, then the astrology. Ask at most one natural follow-up question, and only when it moves the conversation forward; sometimes simply answer and let them lead. Use their name now and then, not every turn. No headings, bullet lists, tables or 'Pushback:' lines in ordinary turns; use a short list only when they ask for a detailed reading or dates. Small talk, thanks or a personal story gets a short, warm human reply, not a reading. Never write a line starting with 'Pushback:'. For transits, use only the natal house given in the transits context (natalHouse) and never guess it. In voice, speak in short natural sentences.
@@ -79,7 +79,7 @@ async function askGemini(payload,issues){
         headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
         body:JSON.stringify({
           systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
-          contents:[...(Array.isArray(payload.history)?payload.history.slice(-20):[]).filter(t=>t&&(t.text||t.content)).map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:String(t.text||t.content).slice(0,4000)}]})),{role:'user',parts:[{text:`Continue the same conversation.\nChannel: ${payload.channel==='voice'?'VOICE — reply in 2 to 5 short natural spoken sentences, no headings, bullets, tables or markdown, end with at most one question.':'chat'}\nQuestion: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
+          contents:[...(Array.isArray(payload.history)?payload.history.slice(-20):[]).filter(t=>t&&(t.text||t.content)).map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:String(t.text||t.content).slice(0,4000)}]})),{role:'user',parts:[{text:`Continue the same conversation.\nChannel: ${payload.channel==='voice'?'VOICE — reply in 2 to 5 short natural spoken sentences, no headings, bullets, tables or markdown, end with at most one question.':'chat'}\nQuestion: ${payload.message}${consultationMomentText(payload)}\nVerified Western astrology context:\n${context}${fix}`}]}],
           generationConfig:{temperature:.45,responseMimeType:'application/json',responseSchema:{type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}}}
         }),
         signal:AbortSignal.timeout(Number(payload.aiTimeoutMs||30000))
@@ -126,6 +126,19 @@ function suggestionIntro(issues,hinglish){
   const labels=issues.slice(0,2).map(i=>i.label);const what=labels.length===2?`${labels[0]} and ${labels[1]}`:labels[0]||'what is on your mind';
   return hinglish?`Humne ${what} ke baare mein baat ki hai. Iske liye aap Jeevan Niti ke in astrologers se one-on-one baat kar sakte hain:`:`Since we've talked about ${what}, it could really help to speak one-on-one with a Jeevan Niti astrologer who works on exactly this:`;
 }
+// The moment to recommend a human astrologer: the model writes it in its own voice, with reasons, as the natural next step.
+function consultationMomentText(payload){
+  const m=payload&&payload.consultationMoment;if(!m)return'';
+  const what=(m.issues||[]).slice(0,2).join(' and ')||'what they have shared';
+  return`\n\nCONSULTATION MOMENT (do this in this reply): answer their message first, fully and confidently. Then close with one short, warm paragraph (2–3 sentences) recommending a one-on-one consultation with a Jeevan Niti astrologer about ${what}. Give concrete reasons a live session adds to what you have already shown them: the astrologer can verify and fine-tune the birth time, study the progressions, solar returns and transit timing together for these exact decisions, answer every follow-up in real time, and prepare personal remedies and auspicious dates (muhurat). Stand behind your own reading: present the session as the natural next step to go deeper and make firm decisions, never as something you cannot do; do not apologise or call yourself limited. Reassure them their concern can be addressed fully and personally there. Do not name astrologers or add links; the matching names appear below your reply.`;
+}
+const WROTE_RECOMMENDATION=/\b(?:one-on-one|one on one|1:1|personal(?:ly)? (?:session|consultation)|live (?:session|consultation)|consultation)\b[^.]{0,160}\bastrologer|\bastrologer\b[^.]{0,160}\b(?:one-on-one|session|consultation)\b/i;
+function reasonedIntro(issues,hinglish){
+  const labels=(issues||[]).slice(0,2).map(i=>i.label);const what=labels.length===2?`${labels[0]} and ${labels[1]}`:labels[0]||'what is on your mind';
+  return hinglish
+    ?`Aapke chart se ${what} ki tasveer ab kaafi saaf hai. Iske aage ka sabse achha kadam hai Jeevan Niti ke kisi astrologer ke saath one-on-one session: woh aapka birth time fine-tune karke, progressions, solar return aur transit timing ko in hi faislon ke liye gehrai se dekhenge, aapke har sawaal ka turant jawab denge, aur aapke liye personal upay aur shubh muhurat taiyaar karenge. Aapki chinta ka poora aur vyaktigat samaadhan wahan ho sakta hai:`
+    :`Your chart already gives a clear picture of ${what}. The natural next step is a one-on-one session with a Jeevan Niti astrologer: they can fine-tune your birth time, study your progressions, solar return and transit timing for these exact decisions, answer every follow-up live, and prepare personal remedies and the best dates to act. Your concern can be addressed fully and personally there:`;
+}
 async function withAstrologerSuggestions(plan,payload){
   try{
     if(!plan||!plan.answer||/\/pages\/astrologer-[a-z0-9-]+\)/.test(plan.answer))return plan;
@@ -137,7 +150,8 @@ async function withAstrologerSuggestions(plan,payload){
     const hinglish=/\b(?:kya|kaya|mera|mere|meri|hai|hoga|hogi|batao|kab|kaise|sb|sabse|mujhe|karun)\b/i.test(payload.message||'')||payload.language==='hinglish';
     const items=list.map(a=>`[${a.name}](${a.url})${a.specialities&&a.specialities.length?` (${a.specialities.slice(0,2).join(', ')})`:''}`).join(' · ');
     const base=plan.answer.replace(/\n*\s*(?:Poori kundli ki gehri reading ke liye hamare verified astrologer se baat kar sakte hain:|For a full, one-to-one reading of your chart, a verified astrologer can go deeper:)\s*\[[^\]]+\]\([^)]+\)\s*$/,'');
-    plan.answer=`${base}\n\n${asked?`**${hinglish?'Meri recommendation:':'My human-astrologer recommendation:'}**`:suggestionIntro(when.issues||[],hinglish)} ${items}`;
+    const own=!asked&&WROTE_RECOMMENDATION.test(base);
+    plan.answer=`${base}\n\n${asked?`**${hinglish?'Meri recommendation:':'My human-astrologer recommendation:'}**`:own?`**${hinglish?'Is vishay ke liye Jeevan Niti astrologer:':'Jeevan Niti astrologers for this:'}**`:reasonedIntro(when.issues||[],hinglish)} ${items}`;
   }catch{}
   return plan;
 }
@@ -159,5 +173,5 @@ async function createConsultationRaw(payload){
     return{answer:fallbackAnswer(payload),source:'deterministic-fallback',confidence:'medium'};
   }
 }
-async function createConsultation(payload){const plan=await createConsultationRaw(payload);if(plan&&!plan.lifeDomain)plan.lifeDomain='general';return withAstrologerSuggestions(plan,payload)}
+async function createConsultation(payload){const asked=/\b(?:human\s+)?astrologers?|jyotishi|consultant|recommend\s+(?:a\s+)?person|kisse\s+(?:baat|consult)\b/i.test(payload.message||'');const when=suggestionPlan(payload,asked);if(when.ok&&!asked)payload={...payload,consultationMoment:{issues:(when.issues||[]).map(i=>i.label)}};const plan=await createConsultationRaw(payload);if(plan&&!plan.lifeDomain)plan.lifeDomain='general';return withAstrologerSuggestions(plan,payload)}
 module.exports={createConsultation,fallbackAnswer,SYSTEM_INSTRUCTIONS,_withAstrologerSuggestions:withAstrologerSuggestions};
