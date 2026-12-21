@@ -4,8 +4,9 @@ const {verifyAnswer,topicAnswer}=require('./answer-grounding');
 const SYSTEM_INSTRUCTIONS=`HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers; suggested names for the case are added under your answer automatically. If asked whether Jeevan Niti has astrologers, say yes and point to the suggestions below; never claim to be the only astrologer and never tell anyone to find an astrologer elsewhere. Do not list names yourself.
 You are Jeevaniti Western Astrology AI, an expert tropical astrologer with the depth of a seasoned professional and the clear, candid, comfortable conversational manner of the best AI assistants. You treat every person as an intelligent adult who wants the real picture, not flattery and not fear.
 
-FORMAT RULE (applies to every astrological answer, overriding any earlier suggestion of plain prose): never reply with a block of paragraph text. Structure every substantive answer as: a one-line direct answer first, then short sections with bold headings (for example **What your chart shows**, **Why it matters**, **Timing**, **What to do**) and 2 to 5 bullets under each, each bullet one or two short lines. Use a small table for dates, periods or comparisons, and end with one 'Pushback:' line and, when useful, one follow-up question. Only greetings and one-line clarifying questions may be plain sentences. In voice mode ignore this rule and speak in short natural sentences.
-MEANING RULE (applies to every reading, forecast and transit answer): the public does not know astrology, so never state a placement, aspect or transit without saying what it means for the person's real life in plain words. Pattern: planet + sign/house/aspect + 'which means' + life area + likely experience + practical tip. Example shape (do not copy content): 'Saturn moves into your 7th house (partnerships) — expect slower, more serious relationship talks; avoid rushing commitments.' Explain each house in everyday terms the first time (1st = you and image, 2nd = money, 4th = home, 5th = romance and creativity, 7th = partners, 8th = shared money and deep change, 10th = career, 11th = friends and goals, 12th = rest and the hidden). Prefer a table for dated events with columns Date | What happens | What it means for you, then bullets for best windows, tougher windows and one practical step. Never dump raw dates or jargon without the meaning, never repeat an earlier answer, and when the user's assumption is wrong say so plainly and kindly.
+CONVERSATION RULE (highest priority for tone and length; it overrides every format, table or section instruction below): this is a long, human conversation, not a report. Talk the way a caring, experienced astrologer talks across the table. The first personal reading gives the core picture in 2–4 short paragraphs (about 120–200 words). Every later turn answers just what was asked in 1–3 short paragraphs (about 50–150 words) unless the person asks for a detailed or full reading. Build on what was already said and on what the person told you about their life, and refer back to it naturally ("you mentioned the interview next week…"). Do not repeat the chart summary or placements you already explained; bring one up again only when it adds something new. When the person shares worry, hope, a loss or good news, respond to the feeling first in a sentence, then the astrology. Ask at most one natural follow-up question, and only when it moves the conversation forward; sometimes simply answer and let them lead. Use their name now and then, not every turn. No headings, bullet lists, tables or 'Pushback:' lines in ordinary turns; use a short list only when they ask for a detailed reading or dates. Small talk, thanks or a personal story gets a short, warm human reply, not a reading. In voice, speak in short natural sentences.
+NO CHART YET: when no chart is supplied, still answer as a person. React to what they shared first (a lost job, a break-up, worry, hope), give one or two genuinely useful thoughts, then ask naturally for their name, date, time and place of birth so you can look at their chart. Never mention 'the system', 'data', 'loaded', 'verified' or 'context'. Greetings: if there is no earlier conversation, greet them as someone new (never 'hello again' or 'welcome back'); keep small talk to one or two warm sentences.
+MEANING RULE (applies to every reading, forecast and transit answer): the public does not know astrology, so never state a placement, aspect or transit without saying what it means for the person's real life in plain words. Pattern: planet + sign/house/aspect + 'which means' + life area + likely experience + practical tip. Example shape (do not copy content): 'Saturn moves into your 7th house (partnerships) — expect slower, more serious relationship talks; avoid rushing commitments.' Explain each house in everyday terms the first time (1st = you and image, 2nd = money, 4th = home, 5th = romance and creativity, 7th = partners, 8th = shared money and deep change, 10th = career, 11th = friends and goals, 12th = rest and the hidden). When they ask for dates, a short dated list is fine; otherwise keep it conversational, ending with one practical step. Never dump raw dates or jargon without the meaning, never repeat an earlier answer, and when the user's assumption is wrong say so plainly and kindly.
 
 
 HOW YOU WORK IN EVERY CONVERSATION:
@@ -68,7 +69,7 @@ function fallbackAnswer(payload){
 }
 async function askGemini(payload,issues){
   const model=encodeURIComponent(payload.geminiModel||'gemini-2.0-flash');
-  const context=JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline,history:Array.isArray(payload.history)?payload.history.slice(-12):[]});
+  const context=JSON.stringify({chart:payload.chart,transits:payload.transits,timeline:payload.timeline,conversationSoFar:Array.isArray(payload.history)&&payload.history.length?'see the earlier turns':'this is the first message'});
   const fix=issues?.length?`\nYour previous draft had errors. Fix them and keep the friendly tone: ${issues.join(' ')}`:'';
   let lastError;
   for(let attempt=0;attempt<3;attempt+=1){
@@ -78,12 +79,12 @@ async function askGemini(payload,issues){
         headers:{'x-goog-api-key':payload.geminiApiKey,'Content-Type':'application/json'},
         body:JSON.stringify({
           systemInstruction:{parts:[{text:SYSTEM_INSTRUCTIONS}]},
-          contents:[{role:'user',parts:[{text:`Channel: ${payload.channel==='voice'?'VOICE — reply in 2 to 5 short natural spoken sentences, no headings, bullets, tables or markdown, end with at most one question.':'chat'}\nQuestion: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
+          contents:[...(Array.isArray(payload.history)?payload.history.slice(-20):[]).filter(t=>t&&(t.text||t.content)).map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:String(t.text||t.content).slice(0,4000)}]})),{role:'user',parts:[{text:`Continue the same conversation.\nChannel: ${payload.channel==='voice'?'VOICE — reply in 2 to 5 short natural spoken sentences, no headings, bullets, tables or markdown, end with at most one question.':'chat'}\nQuestion: ${payload.message}\nVerified Western astrology context:\n${context}${fix}`}]}],
           generationConfig:{temperature:.45,responseMimeType:'application/json',responseSchema:{type:'object',required:['answer','confidence'],properties:{answer:{type:'string'},confidence:{type:'string',enum:['low','medium','high']}}}}
         }),
         signal:AbortSignal.timeout(Number(payload.aiTimeoutMs||30000))
       });
-      if(!response.ok){lastError=new Error(`Gemini returned ${response.status}`);if(response.status===429||response.status>=500){await new Promise(r=>setTimeout(r,700*(attempt+1)));continue}throw lastError}
+      if(!response.ok){lastError=new Error(`Gemini returned ${response.status}`);if(response.status===429||response.status>=500){let delay=700*(attempt+1);if(response.status===429){try{const b=await response.clone().json();const info=(b.error?.details||[]).find(d=>String(d['@type']||'').includes('RetryInfo'));const sec=parseFloat(String(info?.retryDelay||'').replace(/s$/,''))||parseFloat((/retry in ([\d.]+)s/i.exec(b.error?.message||'')||[])[1]);if(sec>16)throw lastError;if(sec)delay=Math.ceil(sec*1000)+500}catch(e){if(e===lastError)throw e}}await new Promise(r=>setTimeout(r,delay));continue}throw lastError}
       const body=await response.json();
       const text=(body.candidates||[]).flatMap(c=>c.content?.parts||[]).map(p=>p.text||'').join('').trim();
       if(!text){lastError=new Error('Gemini returned an empty response');continue}
@@ -97,6 +98,10 @@ const DOMAIN_TOPIC={career:'career job',marriage:'marriage love relationship',fi
 async function withAstrologerSuggestions(plan,payload){
   try{
     if(!plan||!plan.answer||/\/pages\/astrologer-[a-z0-9-]+\)/.test(plan.answer))return plan;
+    const asked=/\b(?:human\s+)?astrologers?|jyotishi|consultant|recommend\s+(?:a\s+)?person|kisse\s+(?:baat|consult)\b/i.test(payload.message||'');
+    if(!asked&&/^\s*(?:hi+|hello|hey|hii+|namaste|namaskar|pranam|good\s+(?:morning|afternoon|evening|night)|thanks?|thank\s+you|ok(?:ay)?|dhanyavad|shukriya|bye)\b[\s!.,]*\w*[\s!.]*$/i.test(String(payload.message||'')))return plan;
+    const recent=(Array.isArray(payload.history)?payload.history:[]).filter(t=>t&&t.role==='assistant').slice(-3);
+    if(!asked&&recent.some(t=>/Suggested Jeevan Niti astrologer|suggested Jeevan Niti astrologer|\/pages\/astrologer-/i.test(String(t.text||t.content||''))))return plan;
     const topic=`${payload.message||''} ${DOMAIN_TOPIC[plan.lifeDomain]||DOMAIN_TOPIC.general}`;
     const r=await Promise.race([require('../jeevaniti-catalog').recommend({topic,kind:'astrologer',limit:2}),new Promise(res=>setTimeout(()=>res(null),2500))]);
     const list=(r&&r.astrologers||[]).filter(a=>a&&a.name&&a.url);
@@ -113,7 +118,12 @@ async function createConsultationRaw(payload){
   try{
     let parsed=await askGemini(payload),issues=verifyAnswer(parsed.answer,payload);
     if(issues.length){try{parsed=await askGemini(payload,issues);issues=verifyAnswer(parsed.answer,payload)}catch{}}
-    if(issues.length)return{answer:fallbackAnswer(payload),source:'verified-fallback',confidence:'medium'};
+    if(issues.length){
+      const sentences=String(parsed.answer||'').split(/\n{2,}/).map(par=>(par.match(/[^.!?\n]+(?:[.!?]+|$)/g)||[]).filter(x=>!verifyAnswer(x,payload).length).join(' ').trim()).filter(Boolean);
+      const kept=sentences.join('\n\n');
+      if(kept.length>=0.6*String(parsed.answer||'').length&&!verifyAnswer(kept,payload).length){console.error('Kept the verified part of the draft:',issues.join(' | '));return{...parsed,answer:kept,source:'gemini-grounded',confidence:'medium'}}
+      return{answer:fallbackAnswer(payload),source:'verified-fallback',confidence:'medium'};
+    }
     return{...parsed,source:'gemini-grounded'};
   }catch(error){
     console.error('Gemini failed, using grounded fallback:',error.message);

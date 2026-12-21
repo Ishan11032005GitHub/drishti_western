@@ -171,7 +171,7 @@ $('#chatForm').addEventListener('submit',async event=>{
   addMessage(text,'user');input.value='';input.style.height='auto';
   const parsedBirth=DrishtiBirth.parse(text,{awaiting:awaitingBirth,expect:awaitingBirth?DrishtiBirth.expecting(pendingBirth):''});
   if(birthChatIntent(text,parsedBirth)){try{await handleBirthChat(text,parsedBirth)}finally{busy=false}return}
-  if(!chart&&isPersonalQuestion(text)){heldQuestion=text;addMessage(ASK_BIRTH);busy=false;return}
+  if(!chart&&isPersonalQuestion(text)){heldQuestion=text;await askConsultation(text);return}
   await askConsultation(text);
 });
 $('#messageInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('#chatForm').requestSubmit()}});

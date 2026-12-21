@@ -1,0 +1,25 @@
+const test=require('node:test'),assert=require('node:assert');
+const eng=require('../src/ai/consultation-engine');
+function fakeGemini(answers){const seen=[];let i=0;global.fetch=async(url,o)=>{if(!String(url).includes('generativelanguage'))return new Response('{"astrologers":[]}',{status:200});const body=JSON.parse(o.body);seen.push(body);const a=answers[Math.min(i++,answers.length-1)];if(a.status)return new Response(JSON.stringify(a.body),{status:a.status});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({answer:a,confidence:'medium'})}]}}]}),{status:200})};return seen}
+test('earlier turns go to the model as a real conversation, and it is told to talk like a person',async()=>{
+  const seen=fakeGemini(['I am sorry about the job, Rohit. Tell me your birth details and I will look.']);
+  const r=await eng.createConsultation({geminiApiKey:'k',message:'Any advice?',chart:null,history:[{role:'user',text:'I lost my job'},{role:'assistant',text:'I am sorry to hear that.'}]});
+  assert.match(r.answer,/sorry about the job/);
+  const c=seen[0].contents;assert.equal(c.length,3);assert.equal(c[0].role,'user');assert.equal(c[1].role,'model');
+  assert.match(seen[0].systemInstruction.parts[0].text,/CONVERSATION RULE/);assert.doesNotMatch(seen[0].systemInstruction.parts[0].text,/end with one 'Pushback:' line/);
+});
+test('waits out a short per-minute quota pause instead of giving up',async()=>{
+  fakeGemini([{status:429,body:{error:{message:'Quota exceeded. Please retry in 0.4s.',details:[{'@type':'type.googleapis.com/google.rpc.RetryInfo',retryDelay:'0.4s'}]}}},'Hello! Lovely to meet you.']);
+  const r=await eng.createConsultation({geminiApiKey:'k',message:'Hi',chart:null,history:[]});
+  assert.equal(r.answer,'Hello! Lovely to meet you.');
+});
+test('a wrong planet sentence is dropped, the rest of the human answer is kept',async()=>{
+  const chart={placements:{Sun:{sign:'Pisces',house:6},Moon:{sign:'Aries',house:6}},ascendant:{sign:'Libra'}};
+  fakeGemini(['That sounds like a heavy week, and it makes sense you feel drained. Your Moon in Aries means you feel things fast and honestly. Rest a little before deciding anything. Your Sun is in Leo so you shine. Talk to someone you trust this weekend.']);
+  const r=await eng.createConsultation({geminiApiKey:'k',message:'I feel drained',chart,history:[]});
+  assert.match(r.answer,/heavy week/);assert.doesNotMatch(r.answer,/Sun is in Leo/);
+});
+test('no booking cards under greetings',async()=>{
+  const r=await eng._withAstrologerSuggestions({answer:'Hello! What is on your mind?',lifeDomain:'general'},{message:'Hi'});
+  assert.equal(r.answer,'Hello! What is on your mind?');
+});
