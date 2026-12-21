@@ -52,6 +52,7 @@
       "- Do not flip a reading just because they push back. Re-check the data; change only for new facts, and say what changed.",
       "- Remedies: at most one small practical suggestion and one simple traditional remedy, only when it fits or they ask. Never guarantee results, never ask for money. Gemstones only after consulting a senior astrologer.",
       "- HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers. After you answer a question about a specific area (marriage, career, money, health, family, vastu, education...), or when they ask about astrologers, call show_astrologers with that topic, then add ONE short sentence suggesting the first name it returns (for example \"Is vishay par aap hamare ___ ji se bhi baat kar sakte hain, unka naam screen par hai\"). Once per topic. If they directly ask for a human astrologer, show_astrologers MUST be your first action and you MUST speak the returned name in that same turn. Use only names the tool returns; never claim to be the only astrologer.",
+      "- CONNECTING TO AN ASTROLOGER: When the caller asks you to connect them, book, schedule, open the page of, or talk to a named astrologer (or 'that one', 'the first one', 'whoever you suggested'), call connect_astrologer at once with that name, or the name you last recommended. Then say one short line that you are opening their booking page now, where they can book a slot. Never say you cannot connect them.",
       "- Medical, legal or money matters: give only the astrological view in a sentence and suggest a qualified professional.",
       "",
       "LANGUAGE",
@@ -93,6 +94,11 @@
         name: "show_astrologers",
         description: "Find the Jeevan Niti astrologers whose specialities match a topic (marriage, career, money, health, family, vastu, education, kundli...) and show their booking links on the caller's screen.",
         parameters: { type: "OBJECT", properties: { topic: { type: "STRING", description: "The area, e.g. marriage, career, money" } }, required: ["topic"] }
+      },
+      {
+        name: "connect_astrologer",
+        description: "Opens the booking page of one Jeevan Niti human astrologer so the caller can book a slot. Call it whenever the caller asks to be connected to, book, or see the page of an astrologer.",
+        parameters: { type: "OBJECT", properties: { name: { type: "STRING", description: "The astrologer's name as said, or the one you recommended; empty if they only said 'connect me'" } }, required: [] }
       },
       {
         name: "set_reply_language",
@@ -320,9 +326,16 @@
     if (name === "show_astrologers") {
       try {
         var rr = await fetch((cfg.apiBase || "") + "/api/jeevaniti/recommend?topic=" + encodeURIComponent(String(args.topic || "").slice(0, 200))).then(function (r) { return r.json(); });
-        showPicks(rr.astrologers || []);
+        showPicks(rr.astrologers || []); if (S && (rr.astrologers || []).length) S.lastPicks = rr.astrologers.slice();
         return { astrologers: (rr.astrologers || []).map(function (a) { return { name: a.name, specialities: a.specialities, years: a.years }; }), note: "Their booking links are on the caller's screen." };
       } catch (e) { return { error: "List unavailable; say they can see all astrologers on jeevaniti.com." }; }
+    }
+    if (name === "connect_astrologer") {
+      var owner = S, who = await resolveAstrologer(args.name, S);
+      if (S !== owner) return { error: "Call ended." };
+      openBooking(owner, who);
+      return who ? { ok: true, opening: who.name, note: "Their booking page is opening now. Say in one short line that you are taking them to " + who.name + "'s page to book a slot." }
+                 : { ok: true, opening: "astrologer directory", note: "That name is not listed; the full astrologer directory is opening. Say so in one short line." };
     }
     var tool = cfg.tools && cfg.tools[name];
     if (!tool) return { error: "Unknown tool " + name };
@@ -337,6 +350,42 @@
   }
 
   // Booking links for the suggested astrologers (a voice call can't carry a link).
+  function siteUrl(u) { try { var url = new URL(u); if (url.protocol === "https:" && /^(www\.)?jeevaniti\.com$/.test(url.hostname)) return url.href; } catch (e) {} return ""; }
+  function nameScore(spoken, name) {
+    var norm = function (t) { return String(t || "").toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\b(?:acharya|pandit|pt|dr|ji|shri|sri|astrologer)\b/g, " ").split(/\s+/).filter(function (w) { return w.length > 1; }); };
+    var want = norm(spoken), have = norm(name); if (!want.length || !have.length) return 0;
+    return have.filter(function (w) { return want.indexOf(w) >= 0; }).length / have.length;
+  }
+  // Which astrologer the caller means: one named in the request, else the first one recommended on this call.
+  async function resolveAstrologer(spoken, session) {
+    var picks = (session && session.lastPicks) || [], best = null, top = 0;
+    picks.forEach(function (a) { var sc = nameScore(spoken, a.name); if (sc > top) { top = sc; best = a; } });
+    if (best && top >= 0.5) return best;
+    var named = String(spoken || "").replace(/\b(?:that|this|the|first|one|him|her|them|whoever|you|suggested|recommended|astrologer|please|connect|me|with|to)\b/gi, " ").trim();
+    if (named.length > 2) {
+      try {
+        var r = await fetch((cfg.apiBase || "") + "/api/jeevaniti/astrologer?name=" + encodeURIComponent(named.slice(0, 120)), { signal: AbortSignal.timeout(2500) }).then(function (x) { return x.json(); });
+        if (r && r.astrologer && siteUrl(r.astrologer.url)) return r.astrologer;
+      } catch (e) {}
+    }
+    if (picks.length) return picks[0];
+    try { var d = await fetch((cfg.apiBase || "") + "/api/jeevaniti/recommend?topic=general").then(function (x) { return x.json(); }); if (d.astrologers && d.astrologers[0] && siteUrl(d.astrologers[0].url)) return d.astrologers[0]; } catch (e) {}
+    return null;
+  }
+  // Take the caller to the booking page. A new tab keeps the call; if the browser blocks it (phones), go there in this tab after the astrologer's goodbye line.
+  function openBooking(session, who) {
+    if (!session || session.bookingOpened) return;
+    session.bookingOpened = true;
+    var url = (who && siteUrl(who.url)) || "https://jeevaniti.com/pages/astrologers";
+    if (ui && ui.picks) {
+      ui.picks.innerHTML = '<a class="lv-book" href="' + url.replace(/"/g, "&quot;") + '"><b>Opening ' + String(who ? who.name : "Jeevan Niti astrologers").replace(/[&<>"]/g, "") + "</b><small>Book your slot →</small></a>";
+      ui.picks.hidden = false;
+    }
+    var w = null;
+    try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch (e) { w = null; }
+    if (w) return;
+    setTimeout(function () { if (S === session) end(); window.location.assign(url); }, 3200);
+  }
   function showPicks(list) {
     if (!ui || !ui.picks || !list.length) return;
     var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
