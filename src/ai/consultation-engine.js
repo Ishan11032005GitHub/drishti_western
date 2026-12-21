@@ -122,6 +122,7 @@ async function createConsultationRaw(payload){
       const sentences=String(parsed.answer||'').split(/\n{2,}/).map(par=>(par.match(/[^.!?\n]+(?:[.!?]+|$)/g)||[]).filter(x=>!verifyAnswer(x,payload).length).join(' ').trim()).filter(Boolean);
       const kept=sentences.join('\n\n');
       if(kept.length>=0.6*String(parsed.answer||'').length&&!verifyAnswer(kept,payload).length){console.error('Kept the verified part of the draft:',issues.join(' | '));return{...parsed,answer:kept,source:'gemini-grounded',confidence:'medium'}}
+      console.error('Grounding issues, using fallback:',issues.join(' | '),'| draft:',String(parsed.answer||'').slice(0,600).replace(/\s+/g,' '));
       return{answer:fallbackAnswer(payload),source:'verified-fallback',confidence:'medium'};
     }
     return{...parsed,source:'gemini-grounded'};
