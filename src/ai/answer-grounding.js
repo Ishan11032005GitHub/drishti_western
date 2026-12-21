@@ -4,9 +4,24 @@ const PLANETS=['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus'
 const SIGN_NAMES=Object.keys(SIGNS);
 const ord=n=>`${n}${[,'st','nd','rd'][n%100>>3^1&&n%10]||'th'}`;
 // Returns a list of contradictions between the answer text and the calculated chart.
+const TRANSIT_WORDS=/\b(?:transit(?:ing|s)?|currently|right now|these days|this (?:week|month|year)|at the moment|moving through|passing through|travel(?:l)?ing through|now in|is now)\b/i;
+// Claims about where a planet is NOW are checked against the current-sky calculation (sign and natal house).
+function checkTransits(sentence,payload,issues){
+  const t=payload.transits?.placements||{};
+  for(const planet of PLANETS){
+    const p=t[planet];if(!p||!new RegExp(`\\b${planet}\\b`,'i').test(sentence))continue;
+    let m;const sre=new RegExp(`\\b${planet}\\b[^.\\n]{0,30}?\\b(?:in|through|into)\\s+(?:the\\s+sign\\s+of\\s+)?(${SIGN_NAMES.join('|')})\\b`,'gi');
+    while((m=sre.exec(sentence))){if(m[1].toLowerCase()!==String(p.sign).toLowerCase())issues.push(`Transiting ${planet} is in ${p.sign}, not ${m[1]}.`)}
+    const hre=new RegExp(`\\b${planet}\\b[^.\\n]{0,45}?\\b(\\d{1,2})(?:st|nd|rd|th)\\s+house`,'gi');
+    while((m=hre.exec(sentence))){if(Number.isInteger(p.natalHouse)&&+m[1]!==p.natalHouse)issues.push(`Transiting ${planet} is in your ${ord(p.natalHouse)} house now, not the ${ord(+m[1])}.`)}
+  }
+}
 function verifyAnswer(answer,payload){
-  const issues=[],text=String(answer||''),placements=payload.chart?.placements||{};
-  if(!text.trim())return['The answer was empty.'];
+  const issues=[],all=String(answer||''),placements=payload.chart?.placements||{};
+  if(!all.trim())return['The answer was empty.'];
+  const sentences=all.match(/[^.!?\n]+(?:[.!?]+|$)/g)||[];
+  for(const sentence of sentences){if(TRANSIT_WORDS.test(sentence)&&!/\bnatal(?:ly)?\b|\bborn\b|\bbirth\b/i.test(sentence))checkTransits(sentence,payload,issues)}
+  const text=sentences.filter(sentence=>!TRANSIT_WORDS.test(sentence)||/\bnatal(?:ly)?\b|\bborn\b|\bbirth\b/i.test(sentence)).join(' ');
   for(const planet of PLANETS){
     const p=placements[planet];if(!p)continue;
     const re=new RegExp(`\\b${planet}\\b(?:\\s+(?:is|sits|was|being|placed))?\\s+in\\s+(?:the\\s+)?(${SIGN_NAMES.join('|')})\\b`,'gi');
@@ -27,7 +42,7 @@ function topicAnswer(payload){
   if(!chart?.placements)return null;
   const t=payload.transits?.placements||{};
   const transit=(n)=>t[n]?`${n} is in ${t[n].sign}${Number.isInteger(t[n].natalHouse)?`, moving through your ${ord(t[n].natalHouse)} house (${HOUSES[t[n].natalHouse]||'a key area'})`:''}`:null;
-  const close=(q)=>`\n\nPushback: this is a tendency, not a verdict — what you do with it matters more. ${q}`;
+  const close=(q)=>`\n\nRemember, this is a tendency, not a verdict — what you do with it matters more. ${q}`;
   if(/\b(love|relationship|partner|marriage|marry|married|dating|boyfriend|girlfriend|romance|crush|breakup)\b/i.test(message)){
     const v=own(chart,'Venus'),mo=own(chart,'Moon'),h7=ruler(chart,7),lines=[];
     lines.push(`Here's how love tends to look in your chart.`);
