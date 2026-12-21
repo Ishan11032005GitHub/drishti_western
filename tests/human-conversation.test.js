@@ -29,3 +29,11 @@ test('claims about where a planet is now are checked against the current sky',()
   assert.equal(verifyAnswer('Right now, transiting Mars sits in your 8th house.',p).length,1);
   assert.equal(verifyAnswer('Your natal Mars is in Aries in your 8th house.',p).length,0);
 });
+test('astrologers are suggested only after a real conversation, from everything discussed',async()=>{
+  const chart={ascendant:{sign:'Leo'},placements:{Sun:{sign:'Gemini',house:10}}};
+  const talk=[['I lost my job last month','I am sorry.'],['When will I get a new job?','Steady work is coming.'],['Bank interview next week','Prepare well.'],['Wife worried about money','That makes sense.'],['Delay buying a house?','Wait a few months.']].flatMap(([u,a])=>[{role:'user',text:u},{role:'assistant',text:a}]);
+  const early=await eng._withAstrologerSuggestions({answer:'Sorry to hear that.',lifeDomain:'general'},{message:'I lost my job',history:[],chart:null});
+  assert.equal(early.answer,'Sorry to hear that.');
+  const later=await eng._withAstrologerSuggestions({answer:'Keep steady.',lifeDomain:'general'},{message:'Any remedy?',history:talk,chart});
+  assert.match(later.answer,/Since we've talked about [^,]+, it could really help to speak one-on-one with a Jeevan Niti astrologer/);
+});

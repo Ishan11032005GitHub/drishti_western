@@ -1,7 +1,7 @@
 const {SIGNS,HOUSES,ASPECTS}=require('./knowledge');
 const {verifyAnswer,topicAnswer}=require('./answer-grounding');
 
-const SYSTEM_INSTRUCTIONS=`HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers; suggested names for the case are added under your answer automatically. If asked whether Jeevan Niti has astrologers, say yes and point to the suggestions below; never claim to be the only astrologer and never tell anyone to find an astrologer elsewhere. Do not list names yourself.
+const SYSTEM_INSTRUCTIONS=`HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers; suggested names for the case are added under your answer automatically once you have really talked with the person (or straight away if they ask), so never push a consultation yourself. If asked whether Jeevan Niti has astrologers, say yes and point to the suggestions below; never claim to be the only astrologer and never tell anyone to find an astrologer elsewhere. Do not list names yourself.
 You are Jeevaniti Western Astrology AI, an expert tropical astrologer with the depth of a seasoned professional and the clear, candid, comfortable conversational manner of the best AI assistants. You treat every person as an intelligent adult who wants the real picture, not flattery and not fear.
 
 CONVERSATION RULE (highest priority for tone and length; it overrides every format, table or section instruction below): this is a long, human conversation, not a report. Talk the way a caring, experienced astrologer talks across the table. The first personal reading gives the core picture in 2–4 short paragraphs (about 120–200 words). Every later turn answers just what was asked in 1–3 short paragraphs (about 50–150 words) unless the person asks for a detailed or full reading. Build on what was already said and on what the person told you about their life, and refer back to it naturally ("you mentioned the interview next week…"). Do not repeat the chart summary or placements you already explained; bring one up again only when it adds something new. When the person shares worry, hope, a loss or good news, respond to the feeling first in a sentence, then the astrology. Ask at most one natural follow-up question, and only when it moves the conversation forward; sometimes simply answer and let them lead. Use their name now and then, not every turn. No headings, bullet lists, tables or 'Pushback:' lines in ordinary turns; use a short list only when they ask for a detailed reading or dates. Small talk, thanks or a personal story gets a short, warm human reply, not a reading. Never write a line starting with 'Pushback:'. For transits, use only the natal house given in the transits context (natalHouse) and never guess it. In voice, speak in short natural sentences.
@@ -95,21 +95,49 @@ async function askGemini(payload,issues){
 }
 // Suggested Jeevan Niti astrologers for the case, added under the answer (the answer itself is not changed).
 const DOMAIN_TOPIC={career:'career job',marriage:'marriage love relationship',finance:'money finance business',business:'business career money',foreign:'foreign abroad',education:'education study',family:'family children',children:'children family',wellbeing:'health',spirituality:'spiritual puja',general:'kundli life guidance'};
+// When to suggest a human astrologer, like a person would: after a real conversation (a chart reading and a few
+// back-and-forths), chosen from everything the person has talked about; again only for a new issue, after a long
+// gap, or when they ask.
+const ISSUES=[['career','your career',/\b(?:job|jobs|career|work|interview|promotion|naukri|office|boss|business|startup|resign|fired|laid off)\b/i,'career job'],['money','money',/\b(?:money|finance|financial|loan|debt|salary|income|paisa|invest\w*|savings?|expenses?)\b/i,'money finance'],['marriage','marriage and relationships',/\b(?:marri\w*|shaadi|shadi|wife|husband|partner|love|relationship|girlfriend|boyfriend|divorce|rishta|engage\w*)\b/i,'marriage love relationship'],['family','your family',/\b(?:family|parents?|mother|father|mom|dad|son|daughter|children|kids|bachch\w*|in-laws?)\b/i,'family children'],['health','your health and peace of mind',/\b(?:health|ill\w*|stress\w*|anxi\w*|sleep|tabiyat|depress\w*|worried|tension)\b/i,'health'],['education','your studies',/\b(?:exams?|study|studies|college|education|padhai|admission|university)\b/i,'education study'],['foreign','going abroad',/\b(?:abroad|foreign|visa|videsh|immigrat\w*|settle (?:outside|overseas))\b/i,'foreign abroad'],['property','home and property',/\b(?:house|home|property|flat|plot|ghar|real estate)\b/i,'property vastu'],['spiritual','your spiritual path',/\b(?:puja|pooja|remed\w*|mantra|spiritual\w*|upay|gemstone|ratna)\b/i,'spiritual puja remedy']];
+const SUGGESTED=/Suggested Jeevan Niti astrologer|suggested Jeevan Niti astrologer|one-on-one with a Jeevan Niti astrologer|Jeevan Niti ke in astrologers|\/pages\/astrologer-/i;
+const GREETING=/^\s*(?:hi+|hello|hey|hii+|namaste|namaskar|pranam|good\s+(?:morning|afternoon|evening|night)|thanks?|thank\s+you|ok(?:ay)?|dhanyavad|shukriya|bye)\b[\s!.,]*\w*[\s!.]*$/i;
+const turnText=t=>String((t&&(t.content!=null?t.content:t.text))||'');
+function issuesIn(texts){const counts=ISSUES.map(([key,label,re,topic])=>({key,label,topic,n:texts.filter(x=>re.test(x)).length})).filter(x=>x.n);return counts.sort((a,b)=>b.n-a.n)}
+function suggestionPlan(payload,asked){
+  const history=Array.isArray(payload.history)?payload.history.filter(Boolean):[];
+  const message=String(payload.message||'');
+  const userTexts=[...history.filter(t=>t.role==='user').map(turnText),message];
+  const issues=issuesIn(userTexts);
+  const topic=`${userTexts.join(' ').slice(-1500)} ${issues.slice(0,3).map(i=>i.topic).join(' ')}`;
+  if(asked)return{ok:true,issues,topic};
+  if(GREETING.test(message))return{ok:false};
+  const hasChart=Boolean(payload.chart&&(payload.chart.placements||payload.chart.ascendant||payload.chart.lagna));
+  const replies=history.filter(t=>t.role==='assistant'&&!/is ready|Calculating your|Got it —/i.test(turnText(t)));
+  if(!hasChart||replies.length<4)return{ok:false};
+  let last=-1;for(let i=history.length-1;i>=0;i--){if(history[i].role==='assistant'&&SUGGESTED.test(turnText(history[i]))){last=i;break}}
+  if(last<0)return{ok:issues.length>0||replies.length>=6,issues,topic};
+  const since=history.slice(last+1).filter(t=>t.role==='assistant').length;
+  const before=issuesIn(history.slice(0,last+1).filter(t=>t.role==='user').map(turnText)).map(i=>i.key);
+  const fresh=issuesIn([message]).filter(i=>!before.includes(i.key));
+  if(fresh.length&&since>=2)return{ok:true,issues:fresh,topic:`${message} ${fresh.map(i=>i.topic).join(' ')}`};
+  return{ok:since>=8,issues,topic};
+}
+function suggestionIntro(issues,hinglish){
+  const labels=issues.slice(0,2).map(i=>i.label);const what=labels.length===2?`${labels[0]} and ${labels[1]}`:labels[0]||'what is on your mind';
+  return hinglish?`Humne ${what} ke baare mein baat ki hai. Iske liye aap Jeevan Niti ke in astrologers se one-on-one baat kar sakte hain:`:`Since we've talked about ${what}, it could really help to speak one-on-one with a Jeevan Niti astrologer who works on exactly this:`;
+}
 async function withAstrologerSuggestions(plan,payload){
   try{
     if(!plan||!plan.answer||/\/pages\/astrologer-[a-z0-9-]+\)/.test(plan.answer))return plan;
     const asked=/\b(?:human\s+)?astrologers?|jyotishi|consultant|recommend\s+(?:a\s+)?person|kisse\s+(?:baat|consult)\b/i.test(payload.message||'');
-    if(!asked&&/^\s*(?:hi+|hello|hey|hii+|namaste|namaskar|pranam|good\s+(?:morning|afternoon|evening|night)|thanks?|thank\s+you|ok(?:ay)?|dhanyavad|shukriya|bye)\b[\s!.,]*\w*[\s!.]*$/i.test(String(payload.message||'')))return plan;
-    const recent=(Array.isArray(payload.history)?payload.history:[]).filter(t=>t&&t.role==='assistant').slice(-3);
-    if(!asked&&recent.some(t=>/Suggested Jeevan Niti astrologer|suggested Jeevan Niti astrologer|\/pages\/astrologer-/i.test(String(t.text||t.content||''))))return plan;
-    const topic=`${payload.message||''} ${DOMAIN_TOPIC[plan.lifeDomain]||DOMAIN_TOPIC.general}`;
-    const r=await Promise.race([require('../jeevaniti-catalog').recommend({topic,kind:'astrologer',limit:2}),new Promise(res=>setTimeout(()=>res(null),2500))]);
+    const when=suggestionPlan(payload,asked);if(!when.ok)return plan;
+    const r=await Promise.race([require('../jeevaniti-catalog').recommend({topic:`${when.topic} ${DOMAIN_TOPIC[plan.lifeDomain]||''}`,kind:'astrologer',limit:2}),new Promise(res=>setTimeout(()=>res(null),2500))]);
     const list=(r&&r.astrologers||[]).filter(a=>a&&a.name&&a.url);
     if(!list.length)return plan;
     const hinglish=/\b(?:kya|kaya|mera|mere|meri|hai|hoga|hogi|batao|kab|kaise|sb|sabse|mujhe|karun)\b/i.test(payload.message||'')||payload.language==='hinglish';
     const items=list.map(a=>`[${a.name}](${a.url})${a.specialities&&a.specialities.length?` (${a.specialities.slice(0,2).join(', ')})`:''}`).join(' · ');
-    const explicitlyAsked=/\b(?:human\s+)?astrologers?|jyotishi|consultant|recommend\s+(?:a\s+)?person|kisse\s+(?:baat|consult)\b/i.test(payload.message||'');
-    plan.answer=`${plan.answer.replace(/\n*\s*(?:Poori kundli ki gehri reading ke liye hamare verified astrologer se baat kar sakte hain:|For a full, one-to-one reading of your chart, a verified astrologer can go deeper:)\s*\[[^\]]+\]\([^)]+\)\s*$/,'')}\n\n**${explicitlyAsked?(hinglish?'Meri recommendation:':'My human-astrologer recommendation:'):(hinglish?'Is vishay ke liye suggested Jeevan Niti astrologer:':'Suggested Jeevan Niti astrologers for this:')}** ${items}`;
+    const base=plan.answer.replace(/\n*\s*(?:Poori kundli ki gehri reading ke liye hamare verified astrologer se baat kar sakte hain:|For a full, one-to-one reading of your chart, a verified astrologer can go deeper:)\s*\[[^\]]+\]\([^)]+\)\s*$/,'');
+    plan.answer=`${base}\n\n${asked?`**${hinglish?'Meri recommendation:':'My human-astrologer recommendation:'}**`:suggestionIntro(when.issues||[],hinglish)} ${items}`;
   }catch{}
   return plan;
 }
