@@ -429,25 +429,26 @@
         // silence, and only let the mic through once the caller is clearly speaking over it (loud, ~0.25 s sustained).
         // On a phone the loudspeaker is next to the mic: the whole reply (gaps between chunks too) and its echo tail count as playing.
         var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || !!(navigator.userAgentData && navigator.userAgentData.mobile);
-        var playing = S.sources.size > 0 || Date.now() - (S.playEndAt || 0) < (phone ? 700 : 350) || (phone && S.replying);
+        var playing = !S.ignore && (S.sources.size > 0 || Date.now() - (S.playEndAt || 0) < (phone ? 700 : 350) || (phone && S.replying)); // after the caller cuts in, hear them fully
         var cleaned = gate.process(e.inputBuffer.getChannelData(0), ctx.sampleRate, playing);
         if (!playing && gate.speech && !S.muted) { S.lastActivity = Date.now(); S.nudges = 0; } // caller is talking
         var pcm = resample(cleaned);
         if (!pcm.length) return;
         if (playing && !S.bargeIn) {
-          var strong = !S.muted && gate.rms > Math.max(Math.min(gate.floor, 0.01) * 8, 0.06); // floor capped: long echo must not raise the bar for real speech
+          var strong = !S.muted && gate.rms > Math.max(Math.min(gate.floor, 0.01) * 8, 0.05); // floor capped: long echo must not raise the bar for real speech
           S.speechChunks = strong ? S.speechChunks + 1 : 0;
           S.held.push(pcm); if (S.held.length > 3) S.held.shift();
-          if (S.speechChunks >= 3) {
-            // Real barge-in: duck the voice at once, then hand Gemini the words we held back so it interrupts properly.
-            S.bargeIn = true;
-            if (S.out) {
-              S.out.gain.setTargetAtTime(0.12, ctx.currentTime, 0.03);
-              clearTimeout(S.duckTimer);
-              S.duckTimer = setTimeout(function () { S.duckTimer = null; if (S.out && S.ctx) S.out.gain.setTargetAtTime(1, S.ctx.currentTime, 0.15); }, 1600);
-            }
+          if (S.speechChunks >= 2) {
+            // Like a person: the moment the caller talks over the voice, stop and listen. Their words go to Gemini
+            // at once (it interrupts its turn on hearing them); the rest of the old answer is dropped.
             S.held.forEach(function (chunk) { send(ws, { realtimeInput: { audio: { data: b64(chunk), mimeType: "audio/pcm;rate=" + IN_RATE } } }); });
             S.held = [];
+            S.ignore = true; S.replying = false;
+            if (S.out) { try { S.out.gain.cancelScheduledValues(ctx.currentTime); S.out.gain.setTargetAtTime(0, ctx.currentTime, 0.02); } catch (e) {} }
+            clearTimeout(S.duckTimer);
+            S.duckTimer = setTimeout(function () { S.duckTimer = null; stopPlayback(); S.bargeIn = true; S.playEndAt = 0; if (S.out && S.ctx) S.out.gain.setTargetAtTime(1, S.ctx.currentTime, 0.02); }, 70);
+            S.bargeIn = true; finalT("assistant"); setState("listening");
+            clearTimeout(S.ignoreTimer); S.ignoreTimer = setTimeout(function () { S.ignore = false; }, 6000); // never stay deaf if Gemini does not confirm
             return;
           }
           pcm = new Int16Array(pcm.length); // silence keeps the stream steady without the echo
