@@ -137,6 +137,7 @@ async function createChart(birth){
 async function handleBirthChat(text,parsed){
   if(wantsChart(text)&&!parsed.dob&&!parsed.time&&!parsed.place&&!awaitingBirth&&session.chart){addMessage(`Your natal chart is already calculated: ${session.chart.ascendant.sign} Ascendant, ${session.chart.placements.Sun.sign} Sun and ${session.chart.placements.Moon.sign} Moon. To chart someone else, send their date, time and place of birth.`);return}
   pendingBirth=DrishtiBirth.merge(awaitingBirth?pendingBirth:null,parsed);
+  {const asked=(String(text).match(/(?:^|[.!?\n])\s*(?:when|what|how|will|why|which|where|who|kab|kya|kaise|kaisa|kaisi|should|can|could|would|is|are|do|does|tell|batao|bataiye)\b[^.?!\n]*\?/gi)||[]).map(q=>q.replace(/^[.!?\n\s]+/,'').trim()).filter(Boolean).join(' ');if(asked&&!heldQuestion)heldQuestion=asked} // answer it once the chart is ready
   if(!pendingBirth.name&&session.payload&&session.payload.name&&(!pendingBirth.dob||pendingBirth.dob===session.payload.dob))pendingBirth.name=session.payload.name;
   const missing=DrishtiBirth.missing(pendingBirth);
   if(missing.length){awaitingBirth=true;addMessage(DrishtiBirth.askMissing(pendingBirth,'natal chart'));return}
