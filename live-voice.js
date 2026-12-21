@@ -427,7 +427,9 @@
         // Echo guard: while Drishti is talking (and briefly after), its own voice leaks from the speaker into the mic.
         // If Gemini hears that, it thinks the caller interrupted and cuts its sentence off. So during playback we send
         // silence, and only let the mic through once the caller is clearly speaking over it (loud, ~0.25 s sustained).
-        var playing = S.sources.size > 0 || Date.now() - (S.playEndAt || 0) < 350;
+        // On a phone the loudspeaker is next to the mic: the whole reply (gaps between chunks too) and its echo tail count as playing.
+        var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || !!(navigator.userAgentData && navigator.userAgentData.mobile);
+        var playing = S.sources.size > 0 || Date.now() - (S.playEndAt || 0) < (phone ? 700 : 350) || (phone && S.replying);
         var cleaned = gate.process(e.inputBuffer.getChannelData(0), ctx.sampleRate, playing);
         if (!playing && gate.speech && !S.muted) { S.lastActivity = Date.now(); S.nudges = 0; } // caller is talking
         var pcm = resample(cleaned);
@@ -508,10 +510,10 @@
         }
         var c = ev.serverContent; if (!c) return;
         if (!c.interrupted && c.modelTurn && c.modelTurn.parts) c.modelTurn.parts.forEach(function (p) {
-          if (p.inlineData && p.inlineData.data) { if (!S.ignore) setState("speaking"); play(p.inlineData.data); }
+          if (p.inlineData && p.inlineData.data) { S.replying = true; if (!S.ignore) setState("speaking"); play(p.inlineData.data); }
         });
-        if (c.interrupted) { stopPlayback(); S.ignore = false; finalT("assistant"); setState("listening"); }
-        if (c.turnComplete) { finalT("user"); finalT("assistant"); S.ignore = false; if (!S.sources.size) setState("listening"); }
+        if (c.interrupted) { S.replying = false; stopPlayback(); S.ignore = false; finalT("assistant"); setState("listening"); }
+        if (c.turnComplete) { S.replying = false; finalT("user"); finalT("assistant"); S.ignore = false; if (!S.sources.size) setState("listening"); }
       };
       ws.onerror = function () { if (S.ws === ws) showError("Connection me dikkat aa rahi hai…"); };
       ws.onclose = function (closeEv) {
