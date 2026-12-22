@@ -62,7 +62,7 @@ async function handle(req,res,url){
   const file=staticFile(url);
   if(!file||!fs.existsSync(file))return json(res,404,{ok:false,error:'Not found'});
   const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
-  res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});
+  res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache','Content-Security-Policy':"frame-ancestors 'self' https://jeevaniti.com https://www.jeevaniti.com https://*.myshopify.com https://*.shopifypreview.com"});
   fs.createReadStream(file).pipe(res);
 }
 const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');handle(req,res,url)});
