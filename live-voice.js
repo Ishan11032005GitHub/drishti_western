@@ -51,7 +51,7 @@
       "- If you are not sure you heard a name, date, time or place correctly, confirm it briefly instead of guessing.",
       "- Do not flip a reading just because they push back. Re-check the data; change only for new facts, and say what changed.",
       "- Remedies: at most one small practical suggestion and one simple traditional remedy, only when it fits or they ask. Never guarantee results, never ask for money. Gemstones only after consulting a senior astrologer.",
-      "- HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers. After you answer a question about a specific area (marriage, career, money, health, family, vastu, education...), or when they ask about astrologers, call show_astrologers with that topic, then suggest the names it returns (for example \"Is vishay par aap hamare ___ ji ya ___ ji se baat kar sakte hain, dono ke naam screen ke right side par hain\"). Once per topic. If they directly ask for a human astrologer, show_astrologers MUST be your first action and you MUST speak the returned names in that same turn. Use only names the tool returns; never claim to be the only astrologer. Say BOTH returned names aloud (up to two) with one line each on why they suit this concern, and tell the caller that two boxes with their names are on the right of the screen: they can tap one, or just say the name and you will take them to that astrologer's booking page.",
+      "- HUMAN ASTROLOGERS: Jeevan Niti also has human astrologers. After you answer a question about a specific area (marriage, career, money, health, family, vastu, education...), or when they ask about astrologers, call show_astrologers with that topic, then suggest the names it returns (for example \"Is vishay par aap hamare ___ ji ya ___ ji se baat kar sakte hain, dono ke naam screen ke right side par hain\"). Once per topic. If they directly ask for a human astrologer, show_astrologers MUST be your first action and you MUST speak the returned names in that same turn. Use only names the tool returns; never claim to be the only astrologer. Say BOTH returned names aloud (up to two) with one line each on why they suit this concern, and tell the caller that two boxes with their names are on the right of the screen: they can tap one, or just say the name and you will take them to that astrologer's booking page. PROACTIVE RECOMMENDATION (required on every call): once you understand the caller's main concern, and no later than your third substantial answer or about two minutes into the call, recommend a Jeevan Niti human astrologer for that concern on your own, without being asked: call show_astrologers with the concern, then, after answering, say warmly and confidently why a one-on-one consultation helps here (a human astrologer can study the full chart in depth, look at timing closely and answer follow-ups), name both returned astrologers with one line each on why they suit this concern, and say their boxes are on the right of the screen to tap, or they can say a name and you will open that astrologer's booking page. Do it once; mention it again only if a new major concern comes up or the caller asks. Never make it sound like you cannot help.",
       "- CONNECTING TO AN ASTROLOGER: When the caller asks you to connect them, book, schedule, open the page of, or talk to a named astrologer (or 'that one', 'the first one', 'whoever you suggested'), call connect_astrologer at once with that name, or the name you last recommended. Then say one short line that you are opening their booking page now, where they can book a slot. Never say you cannot connect them.",
       "- Medical, legal or money matters: give only the astrological view in a sentence and suggest a qualified professional.",
       "",
@@ -312,6 +312,18 @@
     S.lastActivity = Date.now();
   }
   function send(ws, obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+  // If the model has not recommended a human astrologer by itself, prompt it once, after a real conversation.
+  function maybeRecommendAstrologer(session) {
+    if (!session || !session.active || session.astroShown || session.astroNudged || session.textOnly) return;
+    var elapsed = Date.now() - (session.callStart || Date.now()), turns = session.modelTurns || 0;
+    if (!((turns >= 4 && elapsed >= 60000) || (turns >= 2 && elapsed >= 150000))) return;
+    session.astroNudged = true;
+    setTimeout(function () {
+      if (S !== session || !session.active || session.astroShown || session.replying || session.sources.size) { if (S === session && !session.astroShown) session.astroNudged = false; return; }
+      session.replying = true;
+      say(session.ws, "(Do this now, briefly, in a warm natural way: you have been talking a while, so recommend a Jeevan Niti human astrologer for the caller's main concern. Call show_astrologers with that concern, say both names with one line each on why they fit, and that their boxes are on the right of the screen to tap, or they can say a name and you will open the booking page. Do not repeat your earlier reading. Use the caller's language.)");
+    }, 1800);
+  }
   function say(ws, note) { send(ws, { clientContent: { turns: [{ role: "user", parts: [{ text: note }] }], turnComplete: true } }); }
 
   /* ---------------- Tools ---------------- */
@@ -326,7 +338,7 @@
     if (name === "show_astrologers") {
       try {
         var rr = await fetch((cfg.apiBase || "") + "/api/jeevaniti/recommend?topic=" + encodeURIComponent(String(args.topic || "").slice(0, 200))).then(function (r) { return r.json(); });
-        showPicks(rr.astrologers || []); if (S && (rr.astrologers || []).length) S.lastPicks = rr.astrologers.slice();
+        showPicks(rr.astrologers || []); if (S && (rr.astrologers || []).length) { S.lastPicks = rr.astrologers.slice(); S.astroShown = true; }
         return { astrologers: (rr.astrologers || []).map(function (a) { return { name: a.name, specialities: a.specialities, years: a.years }; }), note: "Say both returned names aloud now, one line each. Two boxes with their names are on the right of the caller's screen; they can tap one or say the name to be taken to that astrologer's booking page." };
       } catch (e) { return { error: "List unavailable; say they can see all astrologers on jeevaniti.com." }; }
     }
@@ -567,7 +579,7 @@
           if (p.inlineData && p.inlineData.data) { S.replying = true; if (!S.ignore) setState("speaking"); play(p.inlineData.data); }
         });
         if (c.interrupted) { S.replying = false; stopPlayback(); S.ignore = false; finalT("assistant"); setState("listening"); }
-        if (c.turnComplete) { S.replying = false; finalT("user"); finalT("assistant"); S.ignore = false; if (!S.sources.size) setState("listening"); }
+        if (c.turnComplete) { S.replying = false; finalT("user"); finalT("assistant"); S.ignore = false; if (!S.sources.size) setState("listening"); if (!c.interrupted) { S.modelTurns = (S.modelTurns || 0) + 1; maybeRecommendAstrologer(S); } }
       };
       ws.onerror = function () { if (S.ws === ws) showError("Connection me dikkat aa rahi hai…"); };
       ws.onclose = function (closeEv) {
@@ -599,7 +611,7 @@
   function start() {
     if (!ui) buildUi();
     if (S && S.active) return;
-    S = { id: (S ? S.id : 0) + 1, active: true, buf: { user: null, assistant: null }, sources: new Set(), nextAt: 0, retries: 0, textOnly: false, muted: false, ignore: false, restore: false, nudges: 0 };
+    S = { id: (S ? S.id : 0) + 1, callStart: Date.now(), modelTurns: 0, active: true, buf: { user: null, assistant: null }, sources: new Set(), nextAt: 0, retries: 0, textOnly: false, muted: false, ignore: false, restore: false, nudges: 0 };
     ui.root.hidden = false; document.documentElement.classList.add("lv-open");
     setTextOnly(false); ui.mute.setAttribute("aria-pressed", "false"); ui.mute.querySelector("small").textContent = "Mute";
     ui.amb.setAttribute("aria-pressed", String(read(AMBIENCE_KEY, "on") !== "off")); setSub("");
