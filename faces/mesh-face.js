@@ -50,7 +50,7 @@
   }
 
   /* span profile: 1 at the centre of the mouth, 0 at the corners (elliptical lens when the mouth opens) */
-  const SPAN_POW = 1.25;
+  const SPAN_POW = 0.85;
   function spanProfile(r) { return r >= 1 ? 0 : Math.pow(1 - r * r, SPAN_POW); }
 
   /* Displacement of one rest position. side: 0 = ordinary vertex, 1 = upper-lip copy of a seam vertex,
@@ -253,6 +253,11 @@
       const x = rest[i * 2], y = rest[i * 2 + 1];
       displace(a, c, x, y, side[i], out);
       pos[i * 2] = x + out[0]; pos[i * 2 + 1] = y + out[1] + mesh.offsets[i];
+    }
+    // The two seam endpoints share a single corner even after grid rounding.
+    for (const col of [mesh.seamCols[0], mesh.seamCols[mesh.seamCols.length - 1]]) {
+      const upper = 2 * (mesh.seamRow * mesh.nx + col), lower = 2 * mesh.lowerId[col];
+      pos[lower] = pos[upper]; pos[lower + 1] = pos[upper + 1];
     }
     return opts && opts.repair === false ? 0 : repair(mesh, pos);
   }

@@ -78,11 +78,11 @@
     "  float cu=clamp((ax-lo)/(hi-lo),0.,1.),cm=abs(cu*2.-1.);",
     "  float lenK=ti<.5?1.:ti<1.5?.84:ti<2.5?.95:.78;",
     "  float arch=1.-.35*ax*ax;",
-    "  float tooth=mix(uLipH*.5,gap*.985,uTuck)*arch*lenK*(1.-.16*pow(cm,3.));",
+    "  float tooth=mix(min(uLipH*.35,gap*.53),gap*.82,uTuck)*arch*lenK*(1.-.08*pow(cm,3.));",
     "  float hz=1.-smoothstep(.50,.72,ax);",
     "  float up2=(1.-smoothstep(tooth-px*.8,tooth+px*1.1,d))*hz*vis;",
     "  float k=clamp(d/max(tooth,1e-4),0.,1.);",
-    "  float seam=1.-.28*(1.-smoothstep(0.,.05,min(cu,1.-cu)));",
+    "  float seam=1.-.15*(1.-smoothstep(0.,.06,min(cu,1.-cu)));",
     "  float tshade=.48+.52*smoothstep(0.,.6,k);",                                  // upper-lip shadow on the root
     "  float thl=1.+.06*(1.-cm)*(1.-k)+.03*(1.-cm);",                                 // soft highlight down the middle of each tooth
     "  vec3 teeth=uTeeth*tshade*thl*seam*(1.-.18*smoothstep(.7,1.,k))*(1.-.55*smoothstep(.28,.8,ax));",
@@ -109,7 +109,7 @@
     "  col=mix(col,vec3(.58,.25,.27)*(.85+.15*t),tg*.85);",
     "  vec2 uv=vec2(uMouth.x+va.z*uMouth.z,uMouth.y-uMouth.w*un*un);",
     "  vec3 lip=texture2D(T,uv).rgb;",
-    "  float blend=smoothstep(0.,.004,min(d,dl))*(1.-smoothstep(.68,1.,un));",
+    "  float blend=smoothstep(0.,.003,min(d,dl))*(1.-smoothstep(.78,1.,un));",
     "  gl_FragColor=vec4(cam(mix(lip,col*uLight,blend),gl_FragCoord.xy),1.);}"
   ].join("\n");
 
@@ -442,7 +442,7 @@
     const Art = root.DrishtiArticulator || (typeof require === "function" ? require("./face-articulator.js") : null);
     let landmarksReq = null, landmarks = null;
     function loadLandmarks() {
-      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=1").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
+      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=2").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
       return landmarksReq;
     }
     const brain = Art.createFaceBrain({ now: () => win.performance.now() });
