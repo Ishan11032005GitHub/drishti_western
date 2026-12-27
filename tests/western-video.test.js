@@ -4,6 +4,25 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mintLiveToken } = require('../src/live-token');
+const meshFace = require('../faces/mesh-face');
+
+test('both portraits follow the lip curve and keep the corners closed during speech', () => {
+  for (const lm of Object.values(require('../faces/landmarks.json'))) {
+    const mesh = meshFace.buildMesh(lm);
+    const pos = new Float32Array(mesh.rest.length);
+    meshFace.deform(mesh, meshFace.neutralControls(), pos);
+    assert.deepEqual(pos, mesh.texture);
+    assert.equal(meshFace.seamGap(mesh, pos).max, 0);
+    const corner = mesh.seamRow * mesh.nx + mesh.seamCols[0];
+    assert.ok(pos[2 * corner + 1] < lm.mouth.lipY);
+    for (const jaw of [0.1, 0.42]) {
+      meshFace.deform(mesh, meshFace.sanitize({ jaw, upRaise: jaw / 2, lowDown: jaw }, mesh.a), pos);
+      assert.equal(meshFace.triangleStats(mesh, pos).inverted, 0);
+      assert.ok(meshFace.seamGap(mesh, pos).max > 0);
+      assert.equal(pos[2 * corner + 1], pos[2 * mesh.lowerId[mesh.seamCols[0]] + 1]);
+    }
+  }
+});
 
 function loadClient() {
   const browser = {

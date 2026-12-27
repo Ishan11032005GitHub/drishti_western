@@ -20,7 +20,7 @@
  *   - Color grading: ACES filmic tonemap + teal/orange grade + saturation, temperature and vignette.
  * The whole chain is wrapped: if framebuffers or instancing are unavailable, or any setup throws, the renderer falls
  * back to the ORIGINAL direct-to-screen two-pass draw, so the default face can never break from these effects.
- * Append ?fx=off to disable the post chain (direct draw); the talking logic is byte-for-byte identical either way.
+ * Direct draw is the default. Append ?fx=on to enable the post chain.
  *
  * Failure policy: retry the mesh renderer with back-off first. Only after repeated failures is the previously
  * installed renderer (atlas / legacy shader / still photo) used, so the fallback stays the very last resort. */
@@ -60,6 +60,7 @@
   // Mouth interior. va = (t: 0 at the upper lip edge .. 1 at the lower lip edge, gap in image units, |x|/halfWidth)
   const FS_RIB = PREC + CAM_GLSL + [
     "uniform float uLight;uniform float uLipH;uniform float uTuck;uniform vec3 uTeeth;varying vec3 va;",
+    "uniform sampler2D T;uniform vec4 uMouth;",
     "void main(){",
     "  float t=va.x,gap=max(va.y,1e-5),un=clamp(abs(va.z),0.,1.);",
     "  float d=t*gap,dl=(1.-t)*gap,px=.0046;",
@@ -69,7 +70,7 @@
     "  col*=1.-.3*(1.-smoothstep(0.,.9*uLipH,d));",
     // upper teeth: two large central incisors, smaller laterals, pointed canines and premolars, each a rounded tooth
     // with its own seam, highlight and biting edge; shadowed by the upper lip and hidden at small openings
-    "  float vis=smoothstep(.14*uLipH,.5*uLipH,gap);",
+    "  float vis=smoothstep(.22*uLipH,.62*uLipH,gap);",
     "  float ax=abs(va.z);",
     "  float lo=ax<.25?0.:ax<.44?.25:ax<.62?.44:.62;",
     "  float hi=ax<.25?.25:ax<.44?.44:ax<.62?.62:.76;",
@@ -106,7 +107,10 @@
     // tongue: low and soft, only for a wide open mouth
     "  float tg=smoothstep(.4,.9,t)*smoothstep(.7*uLipH,1.6*uLipH,gap)*(1.-smoothstep(.15,.7,un))*(1.-up2)*(1.-lo2);",
     "  col=mix(col,vec3(.58,.25,.27)*(.85+.15*t),tg*.85);",
-    "  gl_FragColor=vec4(cam(col*uLight,gl_FragCoord.xy),1.);}"
+    "  vec2 uv=vec2(uMouth.x+va.z*uMouth.z,uMouth.y-uMouth.w*un*un);",
+    "  vec3 lip=texture2D(T,uv).rgb;",
+    "  float blend=smoothstep(0.,.004,min(d,dl))*(1.-smoothstep(.68,1.,un));",
+    "  gl_FragColor=vec4(cam(mix(lip,col*uLight,blend),gl_FragCoord.xy),1.);}"
   ].join("\n");
 
   /* ---- post-process shaders ---- */
@@ -193,13 +197,12 @@
     } catch (e) { return 0.9; }
   }
 
-  /* Read the post-chain config from the URL. ?fx=off => direct draw (original path). */
+  /* The default direct draw keeps the portrait's original lighting. */
   function readFx(win) {
     let q; try { q = new URLSearchParams(win.location.search); } catch (e) { q = null; }
-    const off = q && (q.get("fx") === "off" || q.get("fx") === "0");
     const num = (k, d) => { const v = q && parseFloat(q.get(k)); return Number.isFinite(v) ? v : d; };
     return {
-      enabled: !off,
+      enabled: q?.get("fx") === "on",
       relit: num("fxRelit", 1.0),
       bloom: num("fxBloom", 0.85),
       vol: num("fxVol", 0.5),
@@ -232,7 +235,7 @@
 
     const bufPos = gl.createBuffer(), bufTex = gl.createBuffer(), bufIdx = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, bufPos); gl.bufferData(gl.ARRAY_BUFFER, pos.byteLength, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, bufTex); gl.bufferData(gl.ARRAY_BUFFER, mesh.rest, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufTex); gl.bufferData(gl.ARRAY_BUFFER, mesh.texture, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     const bufRibPos = gl.createBuffer(), bufRibAttr = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, bufRibPos); gl.bufferData(gl.ARRAY_BUFFER, ribPos.byteLength, gl.DYNAMIC_DRAW);
@@ -248,6 +251,7 @@
       mesh: { cam: gl.getUniformLocation(progMesh, "uCam"), p: gl.getAttribLocation(progMesh, "p"), t: gl.getAttribLocation(progMesh, "t"), T: gl.getUniformLocation(progMesh, "T"),
         relit: gl.getUniformLocation(progMesh, "uRelit"), ldir: gl.getUniformLocation(progMesh, "uLightDir") },
       rib: { cam: gl.getUniformLocation(progRib, "uCam"), p: gl.getAttribLocation(progRib, "p"), a: gl.getAttribLocation(progRib, "a"),
+        mouth: gl.getUniformLocation(progRib, "uMouth"), photo: gl.getUniformLocation(progRib, "T"),
         light: gl.getUniformLocation(progRib, "uLight"), lipH: gl.getUniformLocation(progRib, "uLipH"),
         tuck: gl.getUniformLocation(progRib, "uTuck"), teeth: gl.getUniformLocation(progRib, "uTeeth") }
     };
@@ -273,8 +277,10 @@
       const n = MeshFace.ribbon(mesh, pos, ribPos, ribAttr);
       let maxGap = 0; for (let i = 0; i < n; i += 2) if (ribAttr[i * 3 + 1] > maxGap) maxGap = ribAttr[i * 3 + 1];
       lastGap = maxGap;
-      if (maxGap > 0.0006) {
+      if (maxGap > 0) {
         gl.useProgram(progRib);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L.rib.photo, 0);
+        gl.uniform4f(L.rib.mouth, mesh.a.cx, mesh.a.ly, mesh.a.W, lm.mouth.cornerLift || 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, bufRibPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ribPos);
         gl.enableVertexAttribArray(L.rib.p); gl.vertexAttribPointer(L.rib.p, 2, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, bufRibAttr); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ribAttr);

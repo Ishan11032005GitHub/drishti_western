@@ -50,7 +50,7 @@
   }
 
   /* span profile: 1 at the centre of the mouth, 0 at the corners (elliptical lens when the mouth opens) */
-  const SPAN_POW = 0.7;
+  const SPAN_POW = 1.25;
   function spanProfile(r) { return r >= 1 ? 0 : Math.pow(1 - r * r, SPAN_POW); }
 
   /* Displacement of one rest position. side: 0 = ordinary vertex, 1 = upper-lip copy of a seam vertex,
@@ -231,7 +231,18 @@
       // alternate the diagonal so shear does not favour one direction
       if ((i + j) % 2) tri.push(a0, c0, b0, b0, c0, d0); else tri.push(a0, c0, d0, a0, d0, b0);
     }
-    return { a, nx, ny, xs, ys, seamRow, seamCols, lowerId, count, rest, side, tri: new Uint32Array(tri) };
+    // Curve both copies of the seam through the photographed lip corners.
+    // Keep the deformation grid flat so the jaw and lip weights stay continuous.
+    const offsets = new Float32Array(count);
+    for (let id = 0; id < count; id++) {
+      const r = Math.abs(rest[id * 2] - a.cx) / a.W;
+      const v = Math.abs(rest[id * 2 + 1] - a.ly);
+      offsets[id] = -(lm.mouth.cornerLift || 0) * Math.min(1, r * r)
+        * (1 - sstep(1, 1.7, r)) * (1 - sstep(0, 1.6 * a.lipH, v));
+    }
+    const texture = rest.slice();
+    for (let id = 0; id < count; id++) texture[id * 2 + 1] += offsets[id];
+    return { a, nx, ny, xs, ys, seamRow, seamCols, lowerId, count, rest, texture, offsets, side, tri: new Uint32Array(tri) };
   }
   function nearest(arr, v) { let bi = 0, bd = Infinity; arr.forEach((x, i) => { const d = Math.abs(x - v); if (d < bd) { bd = d; bi = i; } }); return bi; }
 
@@ -241,7 +252,7 @@
     for (let i = 0, n = mesh.count; i < n; i++) {
       const x = rest[i * 2], y = rest[i * 2 + 1];
       displace(a, c, x, y, side[i], out);
-      pos[i * 2] = x + out[0]; pos[i * 2 + 1] = y + out[1];
+      pos[i * 2] = x + out[0]; pos[i * 2 + 1] = y + out[1] + mesh.offsets[i];
     }
     return opts && opts.repair === false ? 0 : repair(mesh, pos);
   }
@@ -297,11 +308,11 @@
 
   /* ---- validation helpers used by the tests and the lab ---- */
   function triangleStats(mesh, pos) {
-    const { tri, rest } = mesh;
+    const { tri } = mesh;
     let minRatio = Infinity, inverted = 0, worst = -1;
     for (let t = 0; t < tri.length; t += 3) {
       const i = tri[t], j = tri[t + 1], k = tri[t + 2];
-      const ar = area(rest, i, j, k), ad = area(pos, i, j, k);
+      const ar = area(mesh.texture, i, j, k), ad = area(pos, i, j, k);
       if (Math.abs(ar) < 1e-12) continue;
       const ratio = ad / ar;
       if (ratio < -1e-9) { inverted++; }
