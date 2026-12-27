@@ -26,7 +26,7 @@ function readJson(req){
 }
 function staticFile(url){
   const pathname=url.pathname==='/'?'index.html':url.pathname.replace(/^\/+/,'');
-  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js','mode-bridge.js','device-vault.js','chat-format.js','voice-agent.js','live-voice.js','live-voice.css','live-init.js','jeevaniti-theme.css','jeevaniti-ui.js']);
+  const allowed=new Set(['index.html','app.js','styles.css','consultation-policy.js','knowledge.js','favicon.svg','birth-parser.js','mode-bridge.js','device-vault.js','chat-format.js','voice-agent.js','live-voice.js','video-call.js','talking-face.js','astrologer-intent.js','faces/james.jpg','faces/claire.jpg','faces/landmarks.json','faces/lip-text.js','faces/mesh-face.js','faces/face-articulator.js','faces/mesh-portrait.js','live-voice.css','live-init.js','jeevaniti-theme.css','jeevaniti-ui.js']);
   return allowed.has(pathname)?path.join(root,pathname):null;
 }
 const accountsReady=createAccounts({readJson,json}).catch(error=>{console.error('Accounts unavailable:',error.message);return null});
@@ -36,7 +36,7 @@ async function handle(req,res,url){
       const accounts=await accountsReady;if(accounts&&await accounts(req,res,url))return;
       if(req.method==='GET'&&url.pathname==='/api/jeevaniti/astrologer'){try{const a=await require('./src/jeevaniti-catalog').findAstrologer(String(url.searchParams.get('name')||'').slice(0,120));return json(res,200,{ok:true,astrologer:a?{name:a.name,url:a.url,specialities:a.specialities}:null})}catch{return json(res,502,{ok:false,error:'Directory unavailable.'})}}
       if(req.method==='GET'&&url.pathname==='/api/jeevaniti/recommend'){try{return json(res,200,{ok:true,astrologers:(await require('./src/jeevaniti-catalog').recommend({topic:String(url.searchParams.get('topic')||'').slice(0,200),kind:'astrologer',limit:2})).astrologers})}catch{return json(res,502,{ok:false,error:'List unavailable.'})}}
-      if(req.method==='POST'&&url.pathname==='/api/realtime/token'){const r=await require('./src/live-token').mintLiveToken(process.env.GEMINI_API_KEY,req.socket.remoteAddress);return json(res,r.status,r.body)}
+      if(req.method==='POST'&&url.pathname==='/api/realtime/token'){const r=await require('./src/live-token').mintLiveToken(process.env.GEMINI_API_KEY,req.socket.remoteAddress,(await readJson(req))?.voice);return json(res,r.status,r.body)}
       if(req.method==='GET'&&url.pathname==='\/api\/health')return json(res,200,{ok:true,status:'healthy',calculation:'tropical-western',features:{natal:true,aspects:true,transits:true,semantic:Boolean(process.env.GEMINI_API_KEY),persistence:Boolean(process.env.DATABASE_URL)},database:accounts?await accounts.health():{enabled:false,database:'not configured'}});
       if(req.method==='GET'&&url.pathname==='\/api\/features')return json(res,200,{natal:true,aspects:true,transits:true,divisionalCharts:false,vedicRules:false,semantic:Boolean(process.env.GEMINI_API_KEY),productionAccounts:Boolean(process.env.DATABASE_URL)});
       if(req.method==='GET'&&url.pathname==='/api/locations'){const query=String(url.searchParams.get('q')||'').trim();if(query.length<2)return json(res,200,{ok:true,locations:[]});if(query.length>100)return json(res,422,{ok:false,error:'City search is too long.'});return json(res,200,{ok:true,locations:await searchLocations(query)})}
@@ -61,7 +61,7 @@ async function handle(req,res,url){
   }
   const file=staticFile(url);
   if(!file||!fs.existsSync(file))return json(res,404,{ok:false,error:'Not found'});
-  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'};
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache','Content-Security-Policy':"frame-ancestors 'self' https://jeevaniti.com https://www.jeevaniti.com https://*.myshopify.com https://*.shopifypreview.com"});
   fs.createReadStream(file).pipe(res);
 }

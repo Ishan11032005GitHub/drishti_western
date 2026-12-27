@@ -2,7 +2,7 @@
 // Mints single-use Gemini Live ephemeral tokens (same approach as the VOX voice agent).
 // The permanent API key never leaves the server.
 const MODEL = process.env.GEMINI_LIVE_MODEL || 'gemini-4-live';
-const VOICE = 'Gacrux'; // calm, mature female voice (devotional); locked into the token so it can't be changed client-side
+const VOICE = 'Gacrux'; // Default for voice-only calls.
 const hits = new Map();
 function limited(ip) {
   const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 60000);
@@ -10,7 +10,8 @@ function limited(ip) {
   if (hits.size > 5000) hits.clear();
   return list.length > 12;
 }
-async function mintLiveToken(apiKey, ip) {
+async function mintLiveToken(apiKey, ip, voice = VOICE) {
+  if (![VOICE, 'Charon', 'Kore'].includes(voice)) return { status: 400, body: { error: 'Unsupported voice.' } };
   if (!apiKey) return { status: 503, body: { error: 'Voice needs GEMINI_API_KEY on the server.' } };
   if (limited(ip || 'x')) return { status: 429, body: { error: 'Too many voice sessions. Please wait a moment.' } };
   const now = Date.now();
@@ -22,7 +23,7 @@ async function mintLiveToken(apiKey, ip) {
         uses: 1,
         expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
         newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-        bidiGenerateContentSetup: { model: `models/${MODEL}`, generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } } }
+        bidiGenerateContentSetup: { model: `models/${MODEL}`, generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }
       }),
       signal: AbortSignal.timeout(15000)
     });
