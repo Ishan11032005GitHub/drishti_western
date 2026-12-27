@@ -141,7 +141,7 @@
       if (wx <= 0) continue;
       const h = Math.max(0.012, E.bottom - E.top);
       if (y > E.top - 2.0 * h && y < E.bottom + 1.0 * h) {
-        const close = Math.max(c.blink, c.squint * 0.28);
+        const close = c.squint * 0.28;
         if (close > 0) {
           const yc = E.top + 0.86 * h;
           if (y < E.top) dy += wx * close * (yc - E.top) * sstep(E.top - 1.9 * h, E.top, y);

@@ -174,14 +174,18 @@
       E.nod = clamp(n, -0.011, 0.011) + 0.0016 * Math.sin(t / 1700 + phase);
 
       // ---- blinking: independent of speech; fast close, slower open, occasional double blink
-      if (!blinkStart && t >= nextBlink) { blinkStart = t; blinkDur = 150 + rand() * 70; }
+      if (!blinkStart && t >= nextBlink) { blinkStart = t; blinkDur = 185 + rand() * 65; }
       if (blinkStart) {
         const p = (t - blinkStart) / blinkDur;
         if (p >= 1) {
           blinkStart = 0; blink = 0;
-          if (!doubleBlink && rand() < 0.12) { doubleBlink = true; nextBlink = t + 130 + rand() * 60; }
-          else { doubleBlink = false; nextBlink = t + 2300 + rand() * 4400; }
-        } else blink = p < 0.36 ? Math.sin((p / 0.36) * Math.PI / 2) : Math.pow(Math.cos(((p - 0.36) / 0.64) * Math.PI / 2), 1.4);
+          if (!doubleBlink && rand() < 0.08) { doubleBlink = true; nextBlink = t + 190 + rand() * 100; }
+          else { doubleBlink = false; nextBlink = t + 2100 + rand() * 4100; }
+        } else {
+          // Quick close, a brief full seal, then a slower, eased reopening.
+          const phase = p < .34 ? p / .34 : p < .46 ? 1 : (1 - p) / .54;
+          blink = phase * phase * (3 - 2 * phase);
+        }
       }
       // ---- gaze: small saccades, smoothly followed
       if (t >= nextGaze) { tgx = (rand() - 0.5) * 0.5; tgy = (rand() - 0.5) * 0.36; nextGaze = t + 900 + rand() * 2400; }

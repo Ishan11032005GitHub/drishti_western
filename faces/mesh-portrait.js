@@ -38,9 +38,38 @@
   // noise), then shaped by a fixed key/fill light with a soft specular on brighter skin and a cool rim on silhouettes.
   const FS_MESH = PREC + CAM_GLSL + [
     "uniform sampler2D T;uniform float uRelit;uniform vec3 uLightDir;varying vec2 vt;",
+    "uniform vec4 uEyeA,uEyeB;uniform float uBlink;",
+    // Follow the lash arc in photo space, sampling skin above and below the eye.
+    "vec3 eyelid(vec3 base,vec4 eye){",
+    "  float x=(vt.x-eye.x)/eye.z, r=abs(x);",
+    "  if(r>1.2 || abs(vt.y-eye.y)>.04) return base;",
+    "  float arc=max(0.,1.-x*x), h=eye.w;",
+    "  float top=eye.y-h*arc, bottom=eye.y+h*arc;",
+    "  float line=mix(top,bottom,uBlink*.84);",
+    "  float lower=mix(bottom,line,uBlink);",
+    "  float y=vt.y, d=y-line;",
+    "  float edge=1.-smoothstep(.85,1.17,r);",
+    "  float upperMask=smoothstep(top-.009,top-.001,y)*(1.-smoothstep(-.001,.001,d));",
+    "  float lowerMask=smoothstep(-.001,.001,y-lower)*(1.-smoothstep(bottom+.001,bottom+.009,y));",
+    "  float source=eye.y-h-.008+clamp((y-top)*.14,-.003,.002);",
+    "  vec2 uv=vec2(vt.x,source);",
+    "  vec3 upper=vec3(0.);",
+    "  for(int i=-3;i<=3;i++) upper+=texture2D(T,uv+vec2(float(i)*.004,0.)).rgb/7.;",
+    "  vec3 skin=vec3(0.);",
+    "  for(int i=-3;i<=3;i++) skin+=texture2D(T,vec2(vt.x+float(i)*.004,eye.y+h+.012)).rgb/7.;",
+    "  upper=mix(upper,skin,.32+.65*(1.-smoothstep(.011,.013,h)));",
+    "  upper*=1.-.22*smoothstep(.0,.018,y-top);",
+    "  vec3 under=texture2D(T,vec2(vt.x,eye.y+h+.004+max(0.,y-lower)*.42)).rgb;",
+    "  vec3 lid=mix(base,upper,upperMask*edge);",
+    "  lid=mix(lid,under,lowerMask*edge);",
+    "  float lash=exp(-abs(d)*480.)*edge;",
+    "  lid=mix(lid,vec3(.095,.05,.035),lash*.88);",
+    "  return mix(base,lid,smoothstep(0.,.22,uBlink));",
+    "}",
     "float lum(vec2 u){vec3 c=texture2D(T,u).rgb;return dot(c,vec3(.299,.587,.114));}",
     "void main(){",
     "  vec3 base=texture2D(T,vt).rgb;",
+    "  if(uBlink>0.){base=eyelid(base,uEyeA);base=eyelid(base,uEyeB);}",
     "  if(uRelit<=0.001){gl_FragColor=vec4(cam(base,gl_FragCoord.xy),1.);return;}",
     "  float e=.0042;",
     "  float lx=lum(vt+vec2(e,0.))-lum(vt-vec2(e,0.));",
@@ -247,6 +276,11 @@
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
 
     const light = sampleLight(win, img, lm);
+    const blinkUniform = gl.getUniformLocation(progMesh, "uBlink");
+    gl.useProgram(progMesh);
+    for (const [i, eye] of lm.eyes.entries()) {
+      gl.uniform4f(gl.getUniformLocation(progMesh, i ? "uEyeB" : "uEyeA"), eye.cx, eye.cy, eye.hw, (eye.bottom-eye.top)/2);
+    }
     const L = {
       mesh: { cam: gl.getUniformLocation(progMesh, "uCam"), p: gl.getAttribLocation(progMesh, "p"), t: gl.getAttribLocation(progMesh, "t"), T: gl.getUniformLocation(progMesh, "T"),
         relit: gl.getUniformLocation(progMesh, "uRelit"), ldir: gl.getUniformLocation(progMesh, "uLightDir") },
@@ -291,6 +325,7 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, n);
       }
       gl.useProgram(progMesh); gl.uniform2f(L.mesh.cam, seed, expo);
+      gl.uniform1f(blinkUniform, controls.blink);
       gl.uniform1f(L.mesh.relit, relit); gl.uniform3f(L.mesh.ldir, -0.35, -0.5, 0.82);
       gl.bindBuffer(gl.ARRAY_BUFFER, bufPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
       gl.enableVertexAttribArray(L.mesh.p); gl.vertexAttribPointer(L.mesh.p, 2, gl.FLOAT, false, 0, 0);
@@ -442,7 +477,7 @@
     const Art = root.DrishtiArticulator || (typeof require === "function" ? require("./face-articulator.js") : null);
     let landmarksReq = null, landmarks = null;
     function loadLandmarks() {
-      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=2").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
+      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=3").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
       return landmarksReq;
     }
     const brain = Art.createFaceBrain({ now: () => win.performance.now() });

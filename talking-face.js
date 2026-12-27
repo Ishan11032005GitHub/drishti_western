@@ -52,7 +52,7 @@
 
   var landmarks = null, landmarksReq = null, active = null, mountGeneration = 0;
   function loadLandmarks() {
-    if (!landmarksReq) landmarksReq = fetch("faces/landmarks.json?v=2").then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { landmarks = j; return j; }).catch(function () { landmarks = {}; return {}; });
+    if (!landmarksReq) landmarksReq = fetch("faces/landmarks.json?v=3").then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { landmarks = j; return j; }).catch(function () { landmarks = {}; return {}; });
     return landmarksReq;
   }
 
