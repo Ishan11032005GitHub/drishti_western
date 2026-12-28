@@ -89,7 +89,7 @@
   // Mouth interior. va = (t: 0 at the upper lip edge .. 1 at the lower lip edge, gap in image units, |x|/halfWidth)
   const FS_RIB = PREC + CAM_GLSL + [
     "uniform float uLight;uniform float uLipH;uniform float uTuck;uniform vec3 uTeeth;varying vec3 va;",
-    "uniform sampler2D T;uniform vec4 uMouth;",
+    "uniform sampler2D T;uniform vec4 uMouth;uniform float uSoftness;",
     "void main(){",
     "  float t=va.x,gap=max(va.y,1e-5),un=clamp(abs(va.z),0.,1.);",
     "  float d=t*gap,dl=(1.-t)*gap,px=.0046;",
@@ -138,7 +138,7 @@
     "  col=mix(col,vec3(.58,.25,.27)*(.85+.15*t),tg*.85);",
     "  vec2 uv=vec2(uMouth.x+va.z*uMouth.z,uMouth.y-uMouth.w*un*un);",
     "  vec3 lip=texture2D(T,uv).rgb;",
-    "  float blend=smoothstep(0.,.003,min(d,dl))*(1.-smoothstep(.78,1.,un));",
+    "  float blend=smoothstep(0.,uSoftness,min(d,dl))*(1.-smoothstep(.78,1.,un));",
     "  gl_FragColor=vec4(cam(mix(lip,col*uLight,blend),gl_FragCoord.xy),1.);}"
   ].join("\n");
 
@@ -286,6 +286,7 @@
         relit: gl.getUniformLocation(progMesh, "uRelit"), ldir: gl.getUniformLocation(progMesh, "uLightDir") },
       rib: { cam: gl.getUniformLocation(progRib, "uCam"), p: gl.getAttribLocation(progRib, "p"), a: gl.getAttribLocation(progRib, "a"),
         mouth: gl.getUniformLocation(progRib, "uMouth"), photo: gl.getUniformLocation(progRib, "T"),
+        softness: gl.getUniformLocation(progRib, "uSoftness"),
         light: gl.getUniformLocation(progRib, "uLight"), lipH: gl.getUniformLocation(progRib, "uLipH"),
         tuck: gl.getUniformLocation(progRib, "uTuck"), teeth: gl.getUniformLocation(progRib, "uTeeth") }
     };
@@ -315,6 +316,7 @@
         gl.useProgram(progRib);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L.rib.photo, 0);
         gl.uniform4f(L.rib.mouth, mesh.a.cx, mesh.a.ly, mesh.a.W, lm.mouth.cornerLift || 0);
+        gl.uniform1f(L.rib.softness, lm.mouth.edgeSoftness || .003);
         gl.bindBuffer(gl.ARRAY_BUFFER, bufRibPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ribPos);
         gl.enableVertexAttribArray(L.rib.p); gl.vertexAttribPointer(L.rib.p, 2, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, bufRibAttr); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ribAttr);
@@ -341,6 +343,16 @@
     function draw(controls) {
       if (lost || gl.isContextLost()) throw new Error("WebGL context lost");
       const c = MeshFace.sanitize(controls, mesh.a);
+      if (lm.mouth.motionScale) {
+        const scale = lm.mouth.motionScale;
+        c.jaw *= scale;
+        c.lowDown *= scale;
+        c.upRaise *= scale;
+        c.tuck *= scale;
+        c.spread *= scale;
+        c.round *= scale;
+        c.smile *= scale;
+      }
       repaired = MeshFace.deform(mesh, c, pos);
       const now = win.performance.now(), seed = Math.floor(now / 80) % 997 * 1.37, expo = 1 + 0.008 * Math.sin(now / 4100) + 0.005 * Math.sin(now / 1700 + 1);
       if (!post) { drawScene(c, now, seed, expo, null); return; }     // direct path (fx off or unsupported)
@@ -477,7 +489,7 @@
     const Art = root.DrishtiArticulator || (typeof require === "function" ? require("./face-articulator.js") : null);
     let landmarksReq = null, landmarks = null;
     function loadLandmarks() {
-      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=3").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
+      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=4").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
       return landmarksReq;
     }
     const brain = Art.createFaceBrain({ now: () => win.performance.now() });

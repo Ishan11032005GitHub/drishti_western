@@ -32,8 +32,10 @@
     "mouth": {
       "cx": 0.503,
       "lipY": 0.522,
-      "halfW": 0.064,
-      "cornerLift": 0.009,
+      "halfW": 0.061,
+      "cornerLift": 0.007,
+      "motionScale": 0.78,
+      "edgeSoftness": 0.005,
       "upper": 0.504,
       "lower": 0.552,
       "innerGap": 0,
