@@ -28,7 +28,21 @@ async function refreshVaultList(){if(accountToken||!window.DrishtiVault||!Drisht
   if(gone.length){let changed=false;for(const id of gone){if(sessions.some(item=>item.id===id)){sessions=sessions.filter(item=>item.id!==id);changed=true}DrishtiVault.del(id).catch(()=>{})}if(changed){if(!sessions.length)sessions=[blankSession()];if(!sessions.includes(session))session=sessions[0];persist();applySessionState()}}
   otherSessions=items.filter(item=>item.mode==='vedic'&&!item.deleted).map(item=>({id:item.id,title:item.title||'Vedic consultation',philosophy:'vedic',updatedAt:item.updatedAt}));renderSessionList()}catch{}}
 function loadBrowserChats(){let saved=null;try{saved=JSON.parse(localStorage.getItem('westernSessions')||'null')}catch{}sessions=Array.isArray(saved)&&saved.length?saved.map(repairSession):[blankSession()];session=sessions.find(item=>item.id===localStorage.getItem('westernActiveSession'))||sessions.find(item=>!item.messages.length&&!item.chart)||null;if(!session){session=blankSession();sessions.unshift(session)}}
-function openOtherMode(item){if(!window.DrishtiBridge)return;location.href=DrishtiBridge.link(item.philosophy,{token:accountToken,email:accountEmail},item.id)}
+function openOtherMode(item){window.DrishtiBridge?.openMode(item.philosophy,item.id)}
+function activateMode({auth,id,theme,deviceKey}){
+  const token=auth?.token||'';
+  const changed=token!==accountToken;
+  if(theme==='dark'!== (document.documentElement.dataset.theme==='dark'))$('#themeToggle').click();
+  if(deviceKey&&window.DrishtiVault?.adopt(deviceKey))queueVaultSync();
+  if(changed){
+    setAccount(token,auth.email||'');
+    applySessionState();
+  }
+  if(id&&sessions.some(item=>item.id===id))switchSession(id);
+  else if(id&&token)pendingOpen=id;
+  if(token&&(changed||pendingOpen))syncAll().catch(error=>{$('#accountStatus').textContent=error.message});
+  if(!token)refreshVaultList();
+}
 function renderSessionList(){const list=$('#sessionList');if(!list)return;list.innerHTML='';[...sessions.filter(hasContent),...otherSessions].sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt)).forEach(item=>{const foreign=item.philosophy==='vedic',row=document.createElement('div');row.className=`session-item${!foreign&&item.id===session.id?' active':''}`;const select=document.createElement('button');select.type='button';select.className='session-select';select.setAttribute('aria-current',!foreign&&item.id===session.id?'true':'false');const title=document.createElement('strong');title.textContent=item.title;const detail=document.createElement('small');detail.textContent=foreign?(Number.isNaN(new Date(item.updatedAt).getTime())?'':new Date(item.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})):sessionDetail(item);if(window.DrishtiBridge)detail.prepend(DrishtiBridge.badge(foreign?'vedic':'western'));select.append(title,detail);select.addEventListener('click',()=>foreign?openOtherMode(item):switchSession(item.id));row.append(select);if(!foreign){const rename=document.createElement('button');rename.type='button';rename.className='session-action';rename.textContent='✎';rename.title='Rename consultation';rename.setAttribute('aria-label',`Rename ${item.title}`);rename.addEventListener('click',()=>{const next=prompt('Rename consultation',item.title);if(next&&next.trim()){item.title=next.trim().slice(0,80);item.titleLocked=true;persist()}});row.append(rename)}const remove=document.createElement('button');remove.type='button';remove.className='session-action';remove.textContent='×';remove.title='Delete consultation';remove.setAttribute('aria-label',`Delete ${item.title}`);remove.addEventListener('click',()=>deleteSession(item.id));row.append(remove);list.appendChild(row)})}
 function renderMessages(){const box=$('#messages');box.innerHTML='';const items=session.messages.length?session.messages:[{role:'guide',text:WELCOME,transient:true}];items.forEach(item=>box.appendChild(messageRow(item.text,item.role)));$('#quickPrompts').hidden=session.messages.some(m=>m.role==='user');box.scrollTop=box.scrollHeight}
 function applySessionState(){chart=session.chart;birthPayload=session.payload;history=session.history.slice();transits=null;timeline=null;busy=false;$('#chartFacts').hidden=!chart;$('#chartViewButton').disabled=!chart;$('#factCards').innerHTML='';$('#chartWheel').innerHTML='';if(chart){renderFacts();drawChart()}renderMessages();renderSessionList()}
@@ -213,7 +227,7 @@ $('#accountForm').addEventListener('submit',event=>{event.preventDefault();authe
 $('#registerAccount').addEventListener('click',()=>{if($('#accountForm').reportValidity())authenticate('register')});
 $('#logoutAccount').addEventListener('click',async()=>{try{await api('POST','/api/auth/logout')}catch{}setAccount('','')});
 $('#accountButton').addEventListener('click',()=>{closeHistory();updateAccountUi();$('#accountDialog').showModal()});$('#closeAccount').addEventListener('click',()=>$('#accountDialog').close());
-if(window.DrishtiBridge)DrishtiBridge.wireTabs(()=>({token:accountToken,email:accountEmail}));
+if(window.DrishtiBridge)DrishtiBridge.wireTabs(()=>({token:accountToken,email:accountEmail}),activateMode);
 applySessionState();updateAccountUi();
 fetch('/api/accounts/status').then(r=>r.json()).then(data=>{accountsEnabled=Boolean(data.enabled);updateAccountUi()}).catch(()=>{});
 if(accountToken)syncAll().catch(error=>{if(error.status===401)setAccount('','');else $('#accountStatus').textContent=`Chat sync paused: ${error.message}`});
