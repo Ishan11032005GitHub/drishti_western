@@ -31,6 +31,7 @@
     const m = lm.mouth, e = lm.eyes;
     const a = {
       cx: m.cx, ly: m.lipY, W: m.halfW, up: m.upper, lo: m.lower, chin: m.chin, jw: m.jawHalfW,
+      lowerLipCurve: m.lowerLipCurve,
       eyes: e.map(x => ({ cx: x.cx, cy: x.cy, hw: x.hw, top: x.top, bottom: x.bottom }))
     };
     a.lipH = Math.max(0.02, a.lo - a.up);
@@ -60,7 +61,9 @@
     const u = x - cx, v = y - ly, au = Math.abs(u), r = au / W, sg = u < 0 ? -1 : 1;
     const upper = side === 1 || (side === 0 && v < 0);
     let dx = 0, dy = 0;
-    const mS = spanProfile(r);
+    const mS = !upper && a.lowerLipCurve && r < 1
+      ? Math.pow(1 - r * r, a.lowerLipCurve)
+      : spanProfile(r);
 
     // ---- jaw: the lower face rotates down; the cheeks beside the corners are dragged about half as far ----
     if (c.jaw > 0 || c.press > 0) {

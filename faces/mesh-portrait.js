@@ -489,7 +489,7 @@
     const Art = root.DrishtiArticulator || (typeof require === "function" ? require("./face-articulator.js") : null);
     let landmarksReq = null, landmarks = null;
     function loadLandmarks() {
-      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=4").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
+      if (!landmarksReq) landmarksReq = win.fetch("faces/landmarks.json?v=5").then(r => (r.ok ? r.json() : {})).then(j => (landmarks = j)).catch(() => (landmarks = {}));
       return landmarksReq;
     }
     const brain = Art.createFaceBrain({ now: () => win.performance.now() });
