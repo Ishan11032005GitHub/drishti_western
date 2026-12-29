@@ -19,8 +19,9 @@ test('a wrong planet sentence is dropped, the rest of the human answer is kept',
   const r=await eng.createConsultation({geminiApiKey:'k',message:'I feel drained',chart,history:[]});
   assert.match(r.answer,/heavy week/);assert.doesNotMatch(r.answer,/Sun is in Leo/);
 });
-test('no booking cards under greetings',async()=>{
-  const r=await eng._withAstrologerSuggestions({answer:'Hello! What is on your mind?',lifeDomain:'general'},{message:'Hi'});
+test('greetings stay conversational',async()=>{
+  fakeGemini(['Hello! What is on your mind?']);
+  const r=await eng.createConsultation({geminiApiKey:'k',message:'Hi'});
   assert.equal(r.answer,'Hello! What is on your mind?');
 });
 test('claims about where a planet is now are checked against the current sky',()=>{
@@ -29,20 +30,12 @@ test('claims about where a planet is now are checked against the current sky',()
   assert.equal(verifyAnswer('Right now, transiting Mars sits in your 8th house.',p).length,1);
   assert.equal(verifyAnswer('Your natal Mars is in Aries in your 8th house.',p).length,0);
 });
-test('astrologers are suggested only after a real conversation, from everything discussed',async()=>{
-  const chart={ascendant:{sign:'Leo'},placements:{Sun:{sign:'Gemini',house:10}}};
-  const talk=[['I lost my job last month','I am sorry.'],['When will I get a new job?','Steady work is coming.'],['Bank interview next week','Prepare well.'],['Wife worried about money','That makes sense.'],['Delay buying a house?','Wait a few months.']].flatMap(([u,a])=>[{role:'user',text:u},{role:'assistant',text:a}]);
-  const early=await eng._withAstrologerSuggestions({answer:'Sorry to hear that.',lifeDomain:'general'},{message:'I lost my job',history:[],chart:null});
-  assert.equal(early.answer,'Sorry to hear that.');
-  const later=await eng._withAstrologerSuggestions({answer:'Keep steady.',lifeDomain:'general'},{message:'Any remedy?',history:talk,chart});
-  assert.match(later.answer,/clear picture of [^.]+\. The natural next step is a one-on-one session with a Jeevan Niti astrologer/);assert.doesNotMatch(later.answer,/\b(?:cannot|can't|unable|limited)\b/i);
-});
-
-test('at the right moment the model writes the recommendation itself, with confidence; cards follow',async()=>{
-  const chart={ascendant:{sign:'Leo'},placements:{Sun:{sign:'Gemini',house:10}}};
-  const talk=[['I lost my job','Sorry.'],['New job when?','Soon.'],['Bank interview','Prepare.'],['Wife worried about money','Understandable.'],['Thanks','Welcome.']].flatMap(([u,a])=>[{role:'user',text:u},{role:'assistant',text:a}]);
-  const seen=fakeGemini(['Your 10th house Sun keeps you visible at work. For firm timing on the move, a one-on-one session with a Jeevan Niti astrologer can go deeper into your progressions and set the best dates.']);
-  const r=await eng.createConsultation({geminiApiKey:'k',message:'What should I focus on now?',chart,history:talk});
-  assert.match(JSON.stringify(seen[0].contents),/CONSULTATION MOMENT/);
-  assert.match(r.answer,/\*\*Jeevan Niti astrologers for this:\*\* \[/);
+for(const message of ['What should I focus on now?', 'Recommend an astrologer'])test('continue the conversation: '+message,async()=>{
+  const history=Array.from({length:10},(_,i)=>({role:i%2?'assistant':'user',text:'Career and family'}));
+  const answer='What would you like to explore about your career?';
+  const seen=fakeGemini([answer]);
+  const r=await eng.createConsultation({geminiApiKey:'k',message,history});
+  assert.equal(r.answer,answer);
+  assert.match(seen[0].systemInstruction.parts[0].text,/Handle the consultation yourself/);
+  assert.doesNotMatch(JSON.stringify(seen[0].contents),/CONSULTATION MOMENT|pages\/astrologer/);
 });

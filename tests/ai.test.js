@@ -11,9 +11,9 @@ test('fallback answer uses only supplied chart facts',()=>{
   assert.match(answer,/domicile/);
 });
 
-test('human astrologer requests always receive a named recommendation',async()=>{
-  const plan=await engine._withAstrologerSuggestions({answer:'Yes, we have human astrologers.',lifeDomain:'general',needsClarification:true},{message:'Recommend a human astrologer'});
-  assert.match(plan.answer,/\*\*My human-astrologer recommendation:\*\* \[[^\]]+\]\(https:\/\/jeevaniti\.invalid\/pages\/astrologer-/);
+test('referral requests stay in the consultation',async()=>{
+  const plan=await engine.createConsultation({message:'Recommend a human astrologer'});
+  assert.doesNotMatch(plan.answer,/booking|pages\/astrologer|recommendation/i);
 });
 
 test('fallback answer fails honestly without chart',()=>{
