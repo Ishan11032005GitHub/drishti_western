@@ -285,7 +285,7 @@ html .mode-tabs{position:relative;isolation:isolate;display:inline-grid;grid-tem
 .mode-tabs:has(.mode-tab:last-child.active)::before{transform:translateX(calc(100% + 4px))}
 html[data-theme="dark"] .mode-tabs::before{background:var(--gold)}
 .mode-tabs .mode-tab,.mode-tabs .mode-tab.active,html[data-theme="dark"] .mode-tabs .mode-tab.active{justify-content:center;background:none;animation:none;transition:color .15s ease}
-html[data-mode-from="vedic"] .mode-tabs::before{animation:slideEast .25s ease-out}
+html[data-mode-from="vedic"] .mode-tabs::before{animation:slideEast .28s cubic-bezier(.22,.8,.25,1)}
 html[data-mode-from="western"] .mode-tabs::before{animation:slideWest .25s ease-out}
 @keyframes slideEast{from{transform:translateX(0)}}
 @keyframes slideWest{from{transform:translateX(calc(100% + 4px))}}

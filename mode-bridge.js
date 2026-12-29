@@ -73,6 +73,11 @@
         const data=event.data;
         if(event.origin!==origin||event.source!==(child?window.parent:frame?.contentWindow)||(!data?.channel&&data?.type!=='drishti-open')||(data.channel&&data.channel!=='futurifly-mode'))return;
         if(child&&data.type==='activate'){
+          // Restart the existing slide each time the preloaded Western view opens.
+          const page=document.documentElement;
+          delete page.dataset.modeFrom;
+          void current.offsetWidth;
+          page.dataset.modeFrom='vedic';
           select(current,other);
           activate(data);
           return;
